@@ -314,6 +314,37 @@ def test_flujo_completo():
     assert "csv" in c.get("/admin/exportar.csv").headers["Content-Type"]
     assert pub.get("/admin").status_code == 302
     assert pub.get("/admin/papeletas.pdf").status_code == 302
+    # empezar de cero: frase obligatoria, copia previa, aviso y venta abierta
+    tok = _csrf(c.get("/admin/ajustes").text)
+    assert 'id="reinicio"' in c.get("/admin/ajustes").text
+    enviados.clear()
+    n_lotes_foto = len(os.listdir(os.path.join(tmp, "fotos")))
+    r = c.post("/admin/reiniciar", data={"_csrf": tok, "confirmacion": "empezar", "fechas": "1", "lotes": "1",
+                                          "tickets": "1"}, follow_redirects=True)
+    assert "No se ha borrado nada" in r.text and "OLA-0001" in c.get("/admin?estado=todas").text
+    c.post("/admin/ajustes", data={"_csrf": tok, "precio": "2,50", "titulo": "Cesta OLA 2026", "prefijo": "ola",
+                                   "max_por_compra": "40", "bizum_nombre": ["Ana"], "bizum_tel": ["600 111 222"],
+                                   "mano_nombre": ["Luis"], "fecha_sorteo": "23 dic", "cuenta_atras": "cierre",
+                                   "cierre_dt": "2020-01-01T10:00", "cierre_auto": "1"})
+    assert "Venta cerrada" in pub.get("/").text                     # cierre automático vencido
+    r = c.post("/admin/reiniciar", data={"_csrf": tok, "confirmacion": "  empezar   de cero ", "fechas": "1",
+                                          "lotes": "1", "tickets": "1"}, follow_redirects=True)
+    assert "Todo a cero" in r.text and "participantes" in r.text and "lotes" in r.text
+    previas = [f for f in os.listdir(os.path.join(tmp, "copias")) if f.startswith("antes-de-empezar-de-cero-")]
+    assert len(previas) == 1
+    assert any("Se ha empezado de cero" in e[2] for e in enviados)
+    assert os.listdir(os.path.join(tmp, "fotos")) == [] and os.listdir(os.path.join(tmp, "tickets")) == []
+    assert n_lotes_foto > 0
+    r = pub.get("/")
+    assert "Venta abierta" in r.text and "Cesta OLA 2026" in r.text and "2,50 €" in r.text and "cuenta-atras" not in r.text
+    assert "Hola, <b>" not in r.text and pub.get(f"/mi/{token}").status_code == 404
+    assert "Nada por aquí" in c.get("/admin?estado=todas").text
+    # alguien nuevo se apunta y la numeración vuelve a empezar
+    t3 = _csrf(pub.get("/").text)
+    r = pub.post("/participar", data={"_csrf": t3, "nombre": "Nueva Persona", "telefono": "600999888",
+                                      "cantidad": "1", "pago": "mano:0"}, follow_redirects=True)
+    assert "OLA-0001" in r.text
+
     print("OK", tmp)
     return tmp
 

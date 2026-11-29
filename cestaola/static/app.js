@@ -129,6 +129,14 @@
     if (parseInt(c.dataset.restante, 10) > 0) pintar();
   });
 
+  // Empezar de cero: el botón solo se activa al escribir la frase exacta
+  var conf = document.getElementById('confirmacion'), btnR = document.getElementById('btn-reinicio');
+  if (conf && btnR) {
+    var norm = function (t) { return t.trim().replace(/\s+/g, ' ').toUpperCase(); };
+    var revisar = function () { btnR.disabled = norm(conf.value) !== norm(conf.dataset.frase); };
+    conf.addEventListener('input', revisar); revisar();
+  }
+
   // Confirmación para acciones peligrosas
   document.querySelectorAll('[data-confirmar]').forEach(function (f) {
     f.addEventListener('submit', function (e) { if (!window.confirm(f.dataset.confirmar)) e.preventDefault(); });

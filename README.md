@@ -126,6 +126,8 @@ bash /opt/cestaola/deploy/copia.sh        # copia de seguridad en /root
 journalctl -u cestaola -f                 # ver el registro
 ```
 
+**Para el año que viene:** *Ajustes → 🧹 Empezar de cero* borra participantes, reservas y pagos (y, si lo marcas, fechas, lotes con fotos y tickets), vuelve a abrir la venta y reinicia la numeración. Pide escribir «EMPEZAR DE CERO» y antes guarda una copia en `/var/lib/cestaola/copias/`. Después cambia el prefijo del concepto (por ejemplo `CESTA27`) para no confundir los Bizum con los del año anterior.
+
 Los datos (base de datos SQLite y fotos) están en `/var/lib/cestaola`. Para empezar de cero el año que viene: haz una copia, `systemctl stop cestaola`, borra `/var/lib/cestaola/cestaola.db*` y arranca de nuevo. También puedes simplemente hacer un *snapshot* del LXC en Proxmox antes.
 
 ## 🧪 Desarrollo

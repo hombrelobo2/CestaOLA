@@ -826,6 +826,78 @@ def create_app(test_config=None):
                         headers={"Content-Disposition": f"attachment; filename={nombre}",
                                  "Cache-Control": "no-store"})
 
+    FRASE_REINICIO = "EMPEZAR DE CERO"
+
+    @app.post("/admin/reiniciar")
+    @solo_admin
+    def admin_reiniciar():
+        """Deja la instalación lista para otro año: borra reservas y participantes (y, si se marca,
+        fechas, lotes con sus fotos y tickets). Antes guarda una copia completa en el servidor."""
+        escrito = " ".join((request.form.get("confirmacion") or "").split()).upper()
+        if escrito != FRASE_REINICIO:
+            flash(f"Para empezar de cero escribe exactamente «{FRASE_REINICIO}». No se ha borrado nada.", "error")
+            return redirect(url_for("admin_ajustes") + "#reinicio")
+        data_dir = app.config["DATA_DIR"]
+        borrar_fechas = bool(request.form.get("fechas"))
+        borrar_lotes = bool(request.form.get("lotes"))
+        borrar_tickets = bool(request.form.get("tickets"))
+
+        # 1) Copia previa (BD + fotos + tickets): si algo falla después, está a salvo
+        previa = os.path.basename(copias.guardar_previa(data_dir, "empezar-de-cero"))
+
+        # 2) Base de datos
+        db = D.get_db()
+        n_personas = db.execute("SELECT COUNT(*) FROM personas").fetchone()[0]
+        n_compras = db.execute("SELECT COUNT(*) FROM compras").fetchone()[0]
+        fotos_fuera, tickets_fuera, n_lotes, n_tickets = [], [], 0, 0
+        db.execute("UPDATE premios SET ganador_id=NULL")
+        db.execute("DELETE FROM compras")
+        db.execute("DELETE FROM personas")
+        if borrar_tickets:
+            tickets_fuera = [r[0] for r in db.execute("SELECT archivo FROM tickets")]
+            n_tickets = len(tickets_fuera)
+            db.execute("DELETE FROM ticket_premios")
+            db.execute("DELETE FROM tickets")
+        if borrar_lotes:
+            fotos_fuera = [r[0] for r in db.execute("SELECT foto FROM premios WHERE foto IS NOT NULL")]
+            n_lotes = db.execute("SELECT COUNT(*) FROM premios").fetchone()[0]
+            db.execute("DELETE FROM ticket_premios")
+            db.execute("DELETE FROM premios")
+        # numeración desde 1 (los conceptos vuelven a PREFIJO-0001)
+        db.execute("DELETE FROM sqlite_sequence WHERE name IN ('compras','personas'"
+                   + (",'premios'" if borrar_lotes else "") + (",'tickets'" if borrar_tickets else "") + ")")
+        D.guardar_ajuste("estado", "abierta")
+        D.guardar_ajuste("publicar_ganadores", "0")
+        if borrar_fechas:
+            for k in ("cierre_dt", "sorteo_dt", "fecha_sorteo"):
+                D.guardar_ajuste(k, "")
+            D.guardar_ajuste("cuenta_atras", "no")
+        db.commit()
+        g.pop("aj", None)
+
+        # 3) Archivos de las filas borradas (solo esos, no la carpeta a ciegas)
+        for f in fotos_fuera:
+            borrar_foto(f)
+        for f in tickets_fuera:
+            ruta = os.path.join(data_dir, "tickets", os.path.basename(f))
+            if os.path.exists(ruta):
+                os.remove(ruta)
+
+        partes = [f"{n_personas} participante{'s' if n_personas != 1 else ''}",
+                  f"{n_compras} reserva{'s' if n_compras != 1 else ''}"]
+        if borrar_lotes:
+            partes.append(f"{n_lotes} lote{'s' if n_lotes != 1 else ''}")
+        if borrar_tickets:
+            partes.append(f"{n_tickets} ticket{'s' if n_tickets != 1 else ''}")
+        resumen = ", ".join(partes[:-1]) + " y " + partes[-1]
+        aj = D.ajustes()
+        telegram.enviar_en_segundo_plano(
+            aj["telegram_token"], aj["telegram_chats"],
+            f"🧹 <b>{aj['titulo']}</b> · Se ha empezado de cero ({resumen} borrados).\nCopia previa: copias/{previa}")
+        flash(f"🧹 Todo a cero: {resumen} borrados y venta abierta. Lo de antes está guardado en el servidor en "
+              f"copias/{previa}. Revisa el título, las fechas y el prefijo del concepto para la nueva edición.", "ok")
+        return redirect(url_for("admin_ajustes"))
+
     @app.post("/admin/importar")
     @solo_admin
     def admin_importar():

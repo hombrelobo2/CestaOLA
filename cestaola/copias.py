@@ -38,6 +38,17 @@ def exportar(data_dir):
     return buf.getvalue()
 
 
+def guardar_previa(data_dir, motivo):
+    """Guarda en DATA_DIR/copias/antes-de-<motivo>-AAAAMMDD-HHMMSS.zip todo lo que hay ahora.
+    Devuelve la ruta del archivo."""
+    dir_copias = os.path.join(data_dir, "copias")
+    os.makedirs(dir_copias, exist_ok=True)
+    ruta = os.path.join(dir_copias, f"antes-de-{motivo}-{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip")
+    with open(ruta, "wb") as f:
+        f.write(exportar(data_dir))
+    return ruta
+
+
 def importar(data_dir, fichero):
     """Sustituye todos los datos por los del .zip. Antes guarda una copia automática.
     Devuelve (ok, mensaje)."""
@@ -67,11 +78,7 @@ def importar(data_dir, fichero):
             return False, "La base de datos está dañada (integrity_check)."
 
         # Copia automática de lo que hay ahora, por si acaso
-        dir_copias = os.path.join(data_dir, "copias")
-        os.makedirs(dir_copias, exist_ok=True)
-        previa = os.path.join(dir_copias, f"antes-de-importar-{datetime.now().strftime('%Y%m%d-%H%M%S')}.zip")
-        with open(previa, "wb") as f:
-            f.write(exportar(data_dir))
+        previa = guardar_previa(data_dir, "importar")
 
         # Base de datos: se vuelca dentro de la actual (seguro con la web en marcha)
         src = sqlite3.connect(nueva)

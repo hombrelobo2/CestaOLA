@@ -136,5 +136,26 @@
       <button class="btn bloque-movil">⬆️ Importar copia</button>
     </form>
   </div>
+
+  <form method="post" action="{{ url_for('admin_reiniciar') }}" class="tarjeta peligro" style="margin-top:16px; scroll-margin-top:130px" id="reinicio">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <h3>🧹 Empezar de cero</h3>
+    <p class="ayuda" style="margin-top:-4px">Para usar la misma web el año que viene.
+      <b>Borra</b> todos los participantes, reservas y pagos, quita los premiados y vuelve a abrir la venta.
+      <b>Se mantienen</b> el título, los textos, el precio, quién cobra, el prefijo y Telegram.
+      Antes se guarda una copia automática en el servidor (y si quieres, descarga tú otra arriba).</p>
+    <div class="lista-check" style="margin:12px 0">
+      <label><input type="checkbox" name="fechas" value="1" checked><span>Borrar también las fechas y la cuenta atrás</span></label>
+      <label><input type="checkbox" name="lotes" value="1" checked><span>Borrar también los lotes y sus fotos</span></label>
+      <label><input type="checkbox" name="tickets" value="1" checked><span>Borrar también los tickets de compra</span></label>
+    </div>
+    <p class="ayuda">La numeración vuelve a {{ aj.prefijo }}-0001. Para no confundir los Bizum con los del año pasado,
+      cambia después el <a href="#prefijo">prefijo</a> (por ejemplo {{ aj.prefijo }}27).</p>
+    <div class="campo" style="margin-top:12px">
+      <label for="confirmacion">Escribe <b>EMPEZAR DE CERO</b> para confirmar</label>
+      <input type="text" id="confirmacion" name="confirmacion" autocomplete="off" autocapitalize="characters" spellcheck="false" data-frase="EMPEZAR DE CERO">
+    </div>
+    <button class="btn rojo bloque-movil" id="btn-reinicio" disabled>🧹 Borrar todo y empezar de cero</button>
+  </form>
 </section>
 {% endblock %}
