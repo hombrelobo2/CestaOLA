@@ -42,6 +42,31 @@
   </form>
 </section>
 
+{% if ganadores %}
+<section id="ganadores">
+  <div class="titulo-seccion">
+    <h2>Ganadores</h2>
+    {% set n_lotes = namespace(n=0) %}{% for gnd in ganadores %}{% set n_lotes.n = n_lotes.n + gnd.lotes|length %}{% endfor %}
+    <span class="muted peq">{{ ganadores|length }} persona{{ 's' if ganadores|length != 1 }} · {{ n_lotes.n }} lote{{ 's' if n_lotes.n != 1 }}</span>
+  </div>
+  <div class="tarjeta" style="padding-block:6px">
+    <ul class="lista-ganadores">
+    {% for gnd in ganadores %}
+      <li>
+        <div class="info">
+          <b>🏆 {{ gnd.persona.nombre }}</b>
+          {% for n, p in gnd.lotes %}<span class="detalle">🎁 {{ n }}. {{ p.nombre }}</span>{% endfor %}
+          {% if not gnd.wa %}<span class="detalle aviso-tel">Sin móvil: añádelo en Pagos → Participantes</span>{% endif %}
+        </div>
+        {% if gnd.wa %}<a class="btn wa peq" href="{{ gnd.wa }}" target="_blank" rel="noopener">💬 Avisar</a>{% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+  </div>
+  <p class="ayuda" style="margin-top:8px">«Avisar» abre su chat de WhatsApp con la enhorabuena y lo que le ha tocado; tú solo pulsas enviar.</p>
+</section>
+{% endif %}
+
 <section>
   <div class="dos-col">
     <form method="post" class="tarjeta">

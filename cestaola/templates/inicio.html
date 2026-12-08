@@ -25,7 +25,23 @@
   <div class="titulo-seccion">
     <h2>Los lotes</h2>
   </div>
+  {% if premios %}
+  <details class="caja-lotes">
+    <summary>
+      <span class="miniaturas">
+        {% for p in premios[:4] %}{% if p.foto %}<img src="{{ url_for('foto', nombre=p.foto) }}" alt="" loading="lazy">{% else %}<span>🎁</span>{% endif %}{% endfor %}
+      </span>
+      <span class="resumen">
+        <b>{{ premios|length }} lote{{ 's' if premios|length != 1 }}</b>
+        <span class="muted peq">valor total {{ res.coste|euros }}{% if aj.publicar_ganadores and premios|selectattr('ganador_nombre')|list %} · con premiados{% endif %}</span>
+      </span>
+      <span class="abrir">Ver ▾</span>
+    </summary>
+    {% with mostrar_ganadores = aj.publicar_ganadores %}{% include "_lotes.html" %}{% endwith %}
+  </details>
+  {% else %}
   {% with mostrar_ganadores = aj.publicar_ganadores %}{% include "_lotes.html" %}{% endwith %}
+  {% endif %}
 </section>
 
 <section>

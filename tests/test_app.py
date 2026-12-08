@@ -195,9 +195,19 @@ def test_flujo_completo():
     # sorteo y publicación
     c.post("/admin/sorteo", data={"_csrf": tok, "accion": "ganadores", "ganador_1": "1"})
     c.post("/admin/sorteo", data={"_csrf": tok, "accion": "azar", "premio_id": "2"})
+    # listado de ganadores con WhatsApp de enhorabuena
+    from urllib.parse import unquote as _unq
+    r = c.get("/admin/sorteo")
+    assert 'id="ganadores"' in r.text
+    m = re.search(r'href="(https://wa\.me/34611223344\?text=[^"]+)"', r.text)
+    assert m, "falta el WhatsApp del ganador"
+    texto = _unq(m.group(1).replace("&amp;", "&"))
+    assert "Enhorabuena, María" in texto and "Lote 1: Cesta ibérica" in texto
     c.post("/admin/sorteo", data={"_csrf": tok, "accion": "publicar", "valor": "1"})
     assert "Enhorabuena" in pub.get(enlace).text
     assert "Ya tenemos premiados" in pub.get("/").text
+    r = pub.get("/")
+    assert '<details class="caja-lotes">' in r.text and "lotes</b>" in r.text   # plegada por defecto
 
     # el formulario de tickets solo ofrece lotes sin ticket (salvo «mostrar todos»)
     r = c.get("/admin/premios")

@@ -174,6 +174,21 @@ def create_app(test_config=None):
 
     app.jinja_env.globals["whatsapp"] = whatsapp
 
+    def whatsapp_premio(persona, lotes):
+        """wa.me con la enhorabuena y los lotes que le han tocado. lotes = [(número, premio), ...]"""
+        num = telefono_wa(persona["telefono"])
+        if not num:
+            return ""
+        aj = g.aj if "aj" in g else D.ajustes()
+        pila = persona["nombre"].split()[0] if persona["nombre"] else ""
+        uno = len(lotes) == 1
+        lineas = [f"¡Enhorabuena, {pila}! 🎉🏆",
+                  f"En el {aj['titulo']} te ha{'' if uno else 'n'} tocado:"]
+        lineas += [f"🎁 Lote {n}: {p['nombre']}" for n, p in lotes]
+        lineas += ["", "Habla con la organización para recogerlo." if uno else "Habla con la organización para recogerlos.",
+                   f"🎟️ {url_externa('mi', token=persona['token'])}"]
+        return f"https://wa.me/{num}?text={quote(chr(10).join(lineas))}"
+
     def nombre_resguardo(nombre, sufijo):
         """Siempre igual: resguardo-Nombre-Apellido-CESTA-0017 (o ...-resumen si junta varias reservas)."""
         base = "-".join(re.sub(r"[^\w]+", " ", nombre).split())[:50] or "participante"
@@ -696,8 +711,25 @@ def create_app(test_config=None):
             db.commit()
             return redirect(url_for("admin_sorteo"))
         personas = [p for p in D.personas_con_totales() if p["confirmadas"] > 0]
-        return render_template("admin/sorteo.html", premios=D.premios(), personas=personas,
-                               res=D.resumen())
+        premios = D.premios()
+        # Ganadores agrupados por persona (a alguien le pueden tocar varios lotes)
+        ganadores = {}
+        for n, p in enumerate(premios, 1):
+            if p["ganador_id"]:
+                ganadores.setdefault(p["ganador_id"], []).append((n, p))
+        lista = []
+        if ganadores:
+            filas = D.get_db().execute(
+                f"SELECT * FROM personas WHERE id IN ({','.join('?' * len(ganadores))})", list(ganadores)).fetchall()
+            por_id = {f["id"]: f for f in filas}
+            for pid, lotes in ganadores.items():
+                pe = por_id.get(pid)
+                if pe:
+                    lista.append({"persona": pe, "lotes": lotes,
+                                  "wa": whatsapp_premio(pe, lotes)})
+            lista.sort(key=lambda g: g["lotes"][0][0])
+        return render_template("admin/sorteo.html", premios=premios, personas=personas,
+                               res=D.resumen(), ganadores=lista)
 
     @app.route("/admin/ajustes", methods=["GET", "POST"])
     @solo_admin

@@ -386,3 +386,27 @@ details.plegable summary { cursor: pointer; font-weight: 600; color: var(--vino)
 .btn.rojo:hover { background: #8f1f18; }
 .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
 
+/* Lotes plegados en la portada */
+.caja-lotes > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 14px 16px;
+  background: var(--papel); border: 1px solid var(--linea); border-radius: var(--radio); box-shadow: var(--sombra); }
+.caja-lotes > summary::-webkit-details-marker { display: none; }
+.caja-lotes[open] > summary { margin-bottom: 16px; }
+.caja-lotes .miniaturas { display: flex; flex: none; }
+.caja-lotes .miniaturas img, .caja-lotes .miniaturas > span { width: 44px; height: 44px; border-radius: 50%; object-fit: cover;
+  border: 2px solid var(--papel); margin-left: -12px; background: var(--oro-claro); display: grid; place-items: center; font-size: 1.1rem; }
+.caja-lotes .miniaturas > :first-child { margin-left: 0; }
+.caja-lotes .resumen { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.caja-lotes .resumen b { font-family: var(--serif); font-size: 1.15rem; }
+.caja-lotes .abrir { flex: none; font-weight: 600; color: var(--vino); border: 1.5px solid var(--linea); border-radius: 999px; padding: 6px 12px; background: #fff; }
+.caja-lotes[open] .abrir { font-size: 0; }
+.caja-lotes[open] .abrir::after { content: "Ocultar ▴"; font-size: .9rem; }
+
+/* Ganadores */
+.lista-ganadores { list-style: none; margin: 0; padding: 0; }
+.lista-ganadores li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--linea); }
+.lista-ganadores li:last-child { border-bottom: 0; }
+.lista-ganadores .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lista-ganadores .detalle { color: var(--suave); font-size: .9rem; }
+.lista-ganadores .aviso-tel { color: var(--rojo); font-size: .82rem; }
+.lista-ganadores .btn { flex: none; }
+
