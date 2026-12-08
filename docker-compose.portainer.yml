@@ -10,6 +10,7 @@ x-cestaola: &cestaola
   build:
     context: https://github.com/hombrelobo2/CestaOLA.git#main
   image: cestaola:local
+  pull_policy: build            # construir siempre, nunca buscar en Docker Hub
   restart: unless-stopped
   environment:
     TZ: Europe/Madrid
