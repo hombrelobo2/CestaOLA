@@ -34,6 +34,7 @@ if [ "$(id -u)" = "0" ]; then
   else
     chown "$PUID:$PGID" "$DATA/fotos" "$DATA/tickets" "$DATA/copias" "$DATA"/.secret_key "$DATA"/.admin_password 2>/dev/null || true
   fi
+  export HOME=/tmp   # gunicorn guarda su socket de control en $HOME
   exec setpriv --reuid="$PUID" --regid="$PGID" --clear-groups "$@"
 fi
 exec "$@"
