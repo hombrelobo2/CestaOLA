@@ -51,7 +51,7 @@ def version():
         else:
             commit = head
     except OSError:
-        pass
+        commit = os.environ.get("CESTAOLA_COMMIT", "")   # en Docker no hay .git: lo pasa la imagen
     return num, commit[:7]
 FOTO_EXT = {"jpg", "jpeg", "png", "webp", "heic", "heif", "gif"}
 

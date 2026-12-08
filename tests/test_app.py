@@ -375,6 +375,13 @@ def test_flujo_completo():
                                       "cantidad": "1", "pago": "mano:0"}, follow_redirects=True)
     assert "OLA-0001" in r.text
 
+    # Docker: hora de la copia nocturna y versión sin .git
+    from datetime import datetime as _d
+    from cestaola import programador
+    assert programador.hora_programada("03:00") == (3, 0) and programador.hora_programada("25:99") == (3, 0)
+    assert programador.siguiente(_d(2026, 12, 8, 2, 0), 3, 0) == _d(2026, 12, 8, 3, 0)
+    assert programador.siguiente(_d(2026, 12, 8, 3, 0), 3, 0) == _d(2026, 12, 9, 3, 0)
+
     print("OK", tmp)
     return tmp
 

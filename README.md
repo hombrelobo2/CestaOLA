@@ -101,6 +101,37 @@ y `systemctl restart cestaola`.
 
 Si dos personas se llaman igual, el panel te avisa ⚠ y puedes editar el nombre (por ejemplo, "Luis G." y "Luis M.").
 
+## 🐳 Con Docker (alternativa a systemd)
+
+Dos contenedores con la misma imagen: **`web`** (la app, gunicorn) y **`copia`** (la copia nocturna por Telegram). Los datos viven en una carpeta de la máquina montada en `/data`.
+
+| | |
+|---|---|
+| Puerto | `PUERTO` en `.env` (8000 por defecto) → 8000 dentro del contenedor |
+| Datos | `DATOS` en `.env` (`./datos` por defecto): `cestaola.db`, `fotos/`, `tickets/`, `copias/` |
+| Usuario | `PUID`/`PGID` en `.env` (1000 por defecto); la app no corre como root |
+| Hora | `TZ=Europe/Madrid`; copia nocturna a `CESTAOLA_COPIA_HORA` (03:00) |
+
+**Instalación nueva:**
+```bash
+curl -fsSL https://get.docker.com | sh          # si no tienes Docker
+git clone https://github.com/hombrelobo2/CestaOLA cestaola && cd cestaola
+cp .env.example .env && nano .env               # dominio, puerto, contraseña…
+bash deploy/docker-actualizar.sh                # construye y arranca
+docker compose logs web | grep contraseña      # si no pusiste contraseña de admin
+```
+
+**Pasar una instalación con systemd a Docker** (misma máquina, mismos datos y mismo puerto; el proxy no cambia):
+```bash
+cd /opt/cestaola && git pull
+bash deploy/docker-migrar.sh
+```
+Crea `.env` a partir de `/etc/cestaola/cestaola.env`, hace una copia, para el servicio de systemd y arranca los contenedores. Vuelta atrás: `docker compose down && systemctl enable --now cestaola cestaola-copia.timer`.
+
+**Actualizar:** `bash deploy/docker-actualizar.sh` (también funciona `deploy/actualizar.sh`, que detecta Docker). **Registro:** `docker compose logs -f`.
+
+Si Docker va dentro de un LXC de Proxmox, activa antes en el Proxmox `pct set <id> --features nesting=1,keyctl=1` y reinicia el LXC.
+
 ## 🔔 Avisos por Telegram
 
 1. En Telegram, abre **@BotFather**, escribe `/newbot` y copia el **token**.
