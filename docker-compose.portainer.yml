@@ -19,7 +19,7 @@ x-cestaola: &cestaola
     CESTAOLA_DATA: /data
     CESTAOLA_ADMIN_PASSWORD: ${CESTAOLA_ADMIN_PASSWORD:-}
     CESTAOLA_BASE_URL: https://cestaola.net2wolf.uk     # <-- CAMBIA si usas otro dominio
-    CESTAOLA_COOKIE_SECURE: "1"                         # 0 solo para probar por http://IP:8000
+    CESTAOLA_COOKIE_SECURE: "1"                         # 0 solo para probar por http://IP:puerto (con 1 el login por IP falla)
     CESTAOLA_COPIA_HORA: "03:00"
   volumes:
     - cestaola-datos:/data
