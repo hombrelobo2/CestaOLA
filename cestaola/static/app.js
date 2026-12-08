@@ -137,6 +137,18 @@
     conf.addEventListener('input', revisar); revisar();
   }
 
+  // Sorteo: «Entregado / Pendiente» aparece al elegir ganador; «dónde» solo si está pendiente
+  document.querySelectorAll('.entrega[data-ganador]').forEach(function (e) {
+    var g = document.querySelector('select[name="' + e.dataset.ganador + '"]');
+    var est = e.querySelector('.sel-entrega'), donde = e.querySelector('.sel-guardado');
+    function pintar() {
+      e.hidden = !g.value;
+      if (donde) donde.hidden = est.value === 'entregado';
+    }
+    if (g) g.addEventListener('change', pintar);
+    if (est) est.addEventListener('change', pintar);
+  });
+
   // Confirmación para acciones peligrosas
   document.querySelectorAll('[data-confirmar]').forEach(function (f) {
     f.addEventListener('submit', function (e) { if (!window.confirm(f.dataset.confirmar)) e.preventDefault(); });

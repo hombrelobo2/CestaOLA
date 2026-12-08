@@ -195,6 +195,16 @@ def test_flujo_completo():
     # sorteo y publicación
     c.post("/admin/sorteo", data={"_csrf": tok, "accion": "ganadores", "ganador_1": "1"})
     c.post("/admin/sorteo", data={"_csrf": tok, "accion": "azar", "premio_id": "2"})
+    # entrega: pendiente con lugar (de la lista de Ajustes) y aviso por WhatsApp
+    c.post("/admin/ajustes", data={"_csrf": tok, "precio": "2,50", "titulo": "Cesta OLA 2026", "prefijo": "ola",
+                                   "max_por_compra": "40", "bizum_nombre": ["Ana", "Pedro"],
+                                   "bizum_tel": ["600 111 222", "611 222 333"], "mano_nombre": ["Luis", "Marta"],
+                                   "ubicacion": ["Despacho de Ana", "", "Almacén"]})
+    assert 'value="Almacén"' in c.get("/admin/ajustes").text
+    r = c.get("/admin/sorteo")
+    assert "Despacho de Ana</option>" in r.text
+    c.post("/admin/sorteo", data={"_csrf": tok, "accion": "ganadores", "ganador_1": "1",
+                                  "entrega_1": "pendiente", "guardado_1": "Despacho de Ana"})
     # listado de ganadores con WhatsApp de enhorabuena
     from urllib.parse import unquote as _unq
     r = c.get("/admin/sorteo")
@@ -203,11 +213,21 @@ def test_flujo_completo():
     assert m, "falta el WhatsApp del ganador"
     texto = _unq(m.group(1).replace("&amp;", "&"))
     assert "Enhorabuena, María" in texto and "Lote 1: Cesta ibérica" in texto
+    assert "Está guardado en: Despacho de Ana" in texto and "Pásate a recogerlo" in texto
+    assert "📦 Pendiente · Despacho de Ana" in r.text
+    c.post("/admin/sorteo", data={"_csrf": tok, "accion": "entregado", "premio_id": "1"})
+    r = c.get("/admin/sorteo")
+    texto = _unq(re.search(r'href="(https://wa\.me/34611223344\?text=[^"]+)"', r.text).group(1).replace("&amp;", "&"))
+    assert "ya entregado" in texto and "Que lo disfrutes" in texto and "✅ Entregado" in r.text
+    c.post("/admin/sorteo", data={"_csrf": tok, "accion": "ganadores", "ganador_1": "1",
+                                  "entrega_1": "pendiente", "guardado_1": "Almacén"})
     c.post("/admin/sorteo", data={"_csrf": tok, "accion": "publicar", "valor": "1"})
     assert "Enhorabuena" in pub.get(enlace).text
     assert "Ya tenemos premiados" in pub.get("/").text
     r = pub.get("/")
     assert '<details class="caja-lotes">' in r.text and "lotes</b>" in r.text   # plegada por defecto
+    assert '<details class="caja-lotes caja-cuentas">' in r.text
+    assert "está guardado en <b>Almacén</b>" in pub.get(enlace).text
 
     # el formulario de tickets solo ofrece lotes sin ticket (salvo «mostrar todos»)
     r = c.get("/admin/premios")

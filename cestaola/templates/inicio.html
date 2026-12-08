@@ -46,6 +46,17 @@
 
 <section>
   <div class="titulo-seccion"><h2>Cuentas claras</h2><span class="muted peq">amigos eternos</span></div>
+  {% set pct_c = ([100, (res.recaudado * 100 / res.coste)|round(0, 'floor')|int]|min) if res.coste else 0 %}
+  <details class="caja-lotes caja-cuentas">
+    <summary>
+      <span class="icono-cuentas">📊</span>
+      <span class="resumen">
+        <b>{{ res.recaudado|euros }} <span class="muted peq" style="font-family:var(--sans); font-weight:400">de {{ res.coste|euros }}</span></b>
+        {% if res.coste %}<span class="mini-barra"><span style="width: {{ pct_c }}%"></span></span>{% endif %}
+        <span class="muted peq">{{ res.papeletas }} papeletas · {{ 'sobran' if res.balance >= 0 else 'faltan' }} {{ (res.balance if res.balance >= 0 else -res.balance)|euros }}</span>
+      </span>
+      <span class="abrir">Ver ▾</span>
+    </summary>
   <div class="cuentas">
     <div class="tarjeta libro">
       <dl>
@@ -67,6 +78,7 @@
       <div class="cifra"><b>{{ aj.precio_cent|euros }}</b><span>por papeleta</span></div>
     </div>
   </div>
+  </details>
 </section>
 
 <section>

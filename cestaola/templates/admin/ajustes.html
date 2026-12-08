@@ -73,6 +73,13 @@
       <input type="text" name="mano_nombre" maxlength="40" value="{{ m.nombre or '' }}" placeholder="Nombre (ej. Luis)" aria-label="Nombre" style="margin-bottom:10px">
     {% endfor %}
     </div>
+    <h3 style="margin-top:22px">📦 Dónde se guardan los premios</h3>
+    <p class="ayuda" style="margin-top:-4px">Para los premios que nadie ha recogido todavía. Salen como opciones al asignar el premio y en el WhatsApp al ganador.</p>
+    <div class="dos-col">
+    {% for u in aj.ubicaciones + ['', ''] %}
+      <input type="text" name="ubicacion" maxlength="60" value="{{ u }}" placeholder="Ej.: Despacho de Ana, planta 2" aria-label="Lugar" style="margin-bottom:10px">
+    {% endfor %}
+    </div>
     <div style="height:14px"></div>
 
     <button class="btn bloque-movil">💾 Guardar ajustes</button>

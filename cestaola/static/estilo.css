@@ -410,3 +410,18 @@ details.plegable summary { cursor: pointer; font-weight: 600; color: var(--vino)
 .lista-ganadores .aviso-tel { color: var(--rojo); font-size: .82rem; }
 .lista-ganadores .btn { flex: none; }
 
+/* Entrega de premios */
+.lista-sorteo .entrega { flex: 1 1 100%; display: flex; gap: 8px; flex-wrap: wrap; }
+.lista-sorteo .entrega[hidden], .lista-sorteo .entrega select[hidden] { display: none; }
+.lista-sorteo .entrega select { flex: 1 1 200px; width: auto; }
+.estado-entrega { font-size: .85rem; color: #7a5a12; }
+.estado-entrega.ok { color: var(--abeto); }
+.en-linea { display: inline; }
+.enlace { border: 0; background: none; padding: 0 0 0 6px; color: var(--vino); text-decoration: underline; font: inherit; cursor: pointer; }
+
+/* Cuentas claras plegadas */
+.caja-cuentas .icono-cuentas { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--oro-claro);
+  display: grid; place-items: center; font-size: 1.3rem; }
+.mini-barra { display: block; height: 6px; background: var(--linea); border-radius: 99px; overflow: hidden; margin: 4px 0 2px; }
+.mini-barra span { display: block; height: 100%; background: linear-gradient(90deg, var(--oro), var(--vino)); border-radius: 99px; }
+

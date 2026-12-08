@@ -9,6 +9,7 @@
     <div class="copa">🏆</div>
     <h2>¡Enhorabuena, {{ persona.nombre }}!</h2>
     <p>Te ha tocado: <b>{{ premiado|map(attribute='nombre')|join(', ') }}</b></p>
+    {% for p in premiado %}{% if not p.entregado and p.guardado %}<p class="peq">📦 {{ p.nombre }}: está guardado en <b>{{ p.guardado }}</b></p>{% endif %}{% endfor %}
   </div>
 </section>
 {% endif %}

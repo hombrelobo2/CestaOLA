@@ -44,7 +44,9 @@ CREATE TABLE IF NOT EXISTS premios (
     foto TEXT,
     orden INTEGER NOT NULL DEFAULT 0,
     ganador_id INTEGER REFERENCES personas(id) ON DELETE SET NULL,
-    con_ticket INTEGER NOT NULL DEFAULT 0
+    con_ticket INTEGER NOT NULL DEFAULT 0,
+    entregado INTEGER NOT NULL DEFAULT 0,   -- 1 = el ganador ya se lo ha llevado
+    guardado TEXT NOT NULL DEFAULT ''       -- dónde queda mientras está pendiente
 );
 
 CREATE TABLE IF NOT EXISTS tickets (
@@ -74,6 +76,7 @@ DEFAULTS = {
     "precio_cent": "200",
     "bizum": "[]",                # [{"nombre": "Ana", "tel": "600 111 222"}, ...]
     "mano": "[]",                 # [{"nombre": "Luis"}, ...]
+    "ubicaciones": "[]",          # dónde se guardan los premios pendientes: [{"nombre": "Despacho de Ana"}, ...]
     "prefijo": "CESTA",
     "max_por_compra": "50",
     "telegram_token": "",
@@ -113,8 +116,12 @@ def init_db(app):
     con.execute("PRAGMA journal_mode = WAL")
     con.executescript(SCHEMA)
     # Migraciones de versiones anteriores
-    if "con_ticket" not in {r[1] for r in con.execute("PRAGMA table_info(premios)")}:
+    cols_premios = {r[1] for r in con.execute("PRAGMA table_info(premios)")}
+    if "con_ticket" not in cols_premios:
         con.execute("ALTER TABLE premios ADD COLUMN con_ticket INTEGER NOT NULL DEFAULT 0")
+    if "entregado" not in cols_premios:
+        con.execute("ALTER TABLE premios ADD COLUMN entregado INTEGER NOT NULL DEFAULT 0")
+        con.execute("ALTER TABLE premios ADD COLUMN guardado TEXT NOT NULL DEFAULT ''")
     # tickets de la 1.2.0 (un solo lote) -> tabla de vínculos
     con.execute("INSERT OR IGNORE INTO ticket_premios (ticket_id, premio_id) "
                 "SELECT t.id, t.premio_id FROM tickets t JOIN premios p ON p.id = t.premio_id")
@@ -160,6 +167,7 @@ def ajustes():
     a["publicar_ganadores"] = a["publicar_ganadores"] == "1"
     a["bizum"] = _lista(a["bizum"], ("nombre", "tel"))
     a["mano"] = _lista(a["mano"], ("nombre",))
+    a["ubicaciones"] = [u["nombre"] for u in _lista(a["ubicaciones"], ("nombre",))]
     a["opciones_pago"] = opciones_pago(a)
     return a
 

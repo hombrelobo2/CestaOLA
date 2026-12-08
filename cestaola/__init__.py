@@ -184,9 +184,21 @@ def create_app(test_config=None):
         uno = len(lotes) == 1
         lineas = [f"¡Enhorabuena, {pila}! 🎉🏆",
                   f"En el {aj['titulo']} te ha{'' if uno else 'n'} tocado:"]
-        lineas += [f"🎁 Lote {n}: {p['nombre']}" for n, p in lotes]
-        lineas += ["", "Habla con la organización para recogerlo." if uno else "Habla con la organización para recogerlos.",
-                   f"🎟️ {url_externa('mi', token=persona['token'])}"]
+        for n, p in lotes:
+            linea = f"🎁 Lote {n}: {p['nombre']}"
+            if p["entregado"]:
+                linea += " (ya entregado ✅)"
+            elif p["guardado"]:
+                linea += f"\n    📦 Está guardado en: {p['guardado']}"
+            lineas.append(linea)
+        pendientes = [p for _, p in lotes if not p["entregado"]]
+        if not pendientes:
+            cierre = "¡Que lo disfrutes!" if uno else "¡Que los disfrutes!"
+        elif all(p["guardado"] for p in pendientes):
+            cierre = "Pásate a recogerlo cuando puedas." if len(pendientes) == 1 else "Pásate a recogerlos cuando puedas."
+        else:
+            cierre = "Habla con la organización para recogerlo." if len(pendientes) == 1 else "Habla con la organización para recogerlos."
+        lineas += ["", cierre, f"🎟️ {url_externa('mi', token=persona['token'])}"]
         return f"https://wa.me/{num}?text={quote(chr(10).join(lineas))}"
 
     def nombre_resguardo(nombre, sufijo):
@@ -690,8 +702,17 @@ def create_app(test_config=None):
             if accion == "ganadores":
                 for p in D.premios():
                     v = request.form.get(f"ganador_{p['id']}", type=int)
-                    db.execute("UPDATE premios SET ganador_id=? WHERE id=?", (v or None, p["id"]))
+                    entregado = 1 if (v and request.form.get(f"entrega_{p['id']}") == "entregado") else 0
+                    guardado = "" if (entregado or not v) else (request.form.get(f"guardado_{p['id']}") or "").strip()[:60]
+                    db.execute("UPDATE premios SET ganador_id=?, entregado=?, guardado=? WHERE id=?",
+                               (v or None, entregado, guardado, p["id"]))
                 flash("Ganadores guardados.", "ok")
+            elif accion == "entregado":
+                db.execute("UPDATE premios SET entregado=1, guardado='' WHERE id=? AND ganador_id IS NOT NULL",
+                           (request.form.get("premio_id", type=int),))
+                flash("Marcado como entregado ✅", "ok")
+                db.commit()
+                return redirect(url_for("admin_sorteo") + "#ganadores")
             elif accion == "publicar":
                 D.guardar_ajuste("publicar_ganadores", "1" if request.form.get("valor") == "1" else "0")
             elif accion == "azar":
@@ -772,6 +793,8 @@ def create_app(test_config=None):
             mano = [{"nombre": " ".join(n.split())[:40]} for n in request.form.getlist("mano_nombre") if n.strip()]
             D.guardar_ajuste("bizum", json.dumps(bizum, ensure_ascii=False))
             D.guardar_ajuste("mano", json.dumps(mano, ensure_ascii=False))
+            ubic = [{"nombre": " ".join(n.split())[:60]} for n in request.form.getlist("ubicacion") if n.strip()]
+            D.guardar_ajuste("ubicaciones", json.dumps(ubic, ensure_ascii=False))
             prefijo = "".join(ch for ch in (request.form.get("prefijo") or "CESTA").upper() if ch.isalnum())[:10]
             D.guardar_ajuste("prefijo", prefijo or "CESTA")
             D.guardar_ajuste("max_por_compra", max(1, min(500, request.form.get("max_por_compra", type=int) or 50)))
@@ -882,7 +905,7 @@ def create_app(test_config=None):
         n_personas = db.execute("SELECT COUNT(*) FROM personas").fetchone()[0]
         n_compras = db.execute("SELECT COUNT(*) FROM compras").fetchone()[0]
         fotos_fuera, tickets_fuera, n_lotes, n_tickets = [], [], 0, 0
-        db.execute("UPDATE premios SET ganador_id=NULL")
+        db.execute("UPDATE premios SET ganador_id=NULL, entregado=0, guardado=''")
         db.execute("DELETE FROM compras")
         db.execute("DELETE FROM personas")
         if borrar_tickets:

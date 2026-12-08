@@ -33,6 +33,18 @@
           <option value="">— sin asignar —</option>
           {% for pe in personas %}<option value="{{ pe.id }}" {{ 'selected' if p.ganador_id == pe.id }}>{{ pe.nombre }}</option>{% endfor %}
         </select>
+        <div class="entrega" data-ganador="ganador_{{ p.id }}" {{ 'hidden' if not p.ganador_id }}>
+          <select name="entrega_{{ p.id }}" aria-label="Entrega de {{ p.nombre }}" class="sel-entrega">
+            <option value="pendiente" {{ 'selected' if not p.entregado }}>📦 Pendiente de recoger</option>
+            <option value="entregado" {{ 'selected' if p.entregado }}>✅ Entregado</option>
+          </select>
+          <select name="guardado_{{ p.id }}" aria-label="Dónde queda guardado" class="sel-guardado" {{ 'hidden' if p.entregado }}>
+            <option value="">— ¿Dónde queda guardado? —</option>
+            {% for u in aj.ubicaciones %}<option value="{{ u }}" {{ 'selected' if p.guardado == u }}>{{ u }}</option>{% endfor %}
+            {% if p.guardado and p.guardado not in aj.ubicaciones %}<option value="{{ p.guardado }}" selected>{{ p.guardado }}</option>{% endif %}
+          </select>
+          {% if not aj.ubicaciones %}<a class="ayuda" href="{{ url_for('admin_ajustes') }}">Añade los sitios en Ajustes → Dónde se guardan</a>{% endif %}
+        </div>
       </li>
     {% else %}
       <li class="centro muted" style="padding:30px; justify-content:center">No hay lotes todavía.</li>
@@ -55,7 +67,15 @@
       <li>
         <div class="info">
           <b>🏆 {{ gnd.persona.nombre }}</b>
-          {% for n, p in gnd.lotes %}<span class="detalle">🎁 {{ n }}. {{ p.nombre }}</span>{% endfor %}
+          {% for n, p in gnd.lotes %}
+          <span class="detalle">🎁 {{ n }}. {{ p.nombre }}</span>
+          <span class="estado-entrega {{ 'ok' if p.entregado }}">
+            {% if p.entregado %}✅ Entregado{% else %}📦 Pendiente{% if p.guardado %} · {{ p.guardado }}{% endif %}
+            <form method="post" class="en-linea"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="hidden" name="accion" value="entregado"><input type="hidden" name="premio_id" value="{{ p.id }}">
+              <button class="enlace">Marcar entregado</button></form>{% endif %}
+          </span>
+          {% endfor %}
           {% if not gnd.wa %}<span class="detalle aviso-tel">Sin móvil: añádelo en Pagos → Participantes</span>{% endif %}
         </div>
         {% if gnd.wa %}<a class="btn wa peq" href="{{ gnd.wa }}" target="_blank" rel="noopener">💬 Avisar</a>{% endif %}
