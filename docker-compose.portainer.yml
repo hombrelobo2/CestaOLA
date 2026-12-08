@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# CestaOLA para Portainer (Stacks → Add stack → Web editor, o Repository con este archivo).
+# La imagen se construye directamente desde GitHub: no hace falta clonar nada.
+# Cambia solo lo marcado con  <-- CAMBIA
+#
+# Variables opcionales en «Environment variables» de Portainer:
+#   CESTAOLA_ADMIN_PASSWORD   contraseña de /admin (si no la pones, se genera y sale en el registro del contenedor)
+
+x-cestaola: &cestaola
+  build:
+    context: https://github.com/hombrelobo2/CestaOLA.git#main
+  image: cestaola:local
+  restart: unless-stopped
+  environment:
+    TZ: Europe/Madrid
+    PUID: "1000"
+    PGID: "1000"
+    CESTAOLA_DATA: /data
+    CESTAOLA_ADMIN_PASSWORD: ${CESTAOLA_ADMIN_PASSWORD:-}
+    CESTAOLA_BASE_URL: https://cestaola.net2wolf.uk     # <-- CAMBIA si usas otro dominio
+    CESTAOLA_COOKIE_SECURE: "1"                         # 0 solo para probar por http://IP:8000
+    CESTAOLA_COPIA_HORA: "03:00"
+  volumes:
+    - cestaola-datos:/data
+
+services:
+  web:
+    <<: *cestaola
+    container_name: cestaola
+    ports:
+      - "8000:8000"                                     # <-- CAMBIA el de la izquierda si 8000 está ocupado
+
+  copia:
+    <<: *cestaola
+    container_name: cestaola-copia
+    depends_on: [web]
+    command: ["python", "-m", "cestaola.programador"]
+    healthcheck:
+      disable: true
+
+volumes:
+  cestaola-datos:

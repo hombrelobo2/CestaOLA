@@ -128,6 +128,8 @@ bash deploy/docker-migrar.sh
 ```
 Crea `.env` a partir de `/etc/cestaola/cestaola.env`, hace una copia, para el servicio de systemd y arranca los contenedores. Vuelta atrás: `docker compose down && systemctl enable --now cestaola cestaola-copia.timer`.
 
+**Con Portainer:** *Stacks → Add stack → Web editor* y pega `docker-compose.portainer.yml` (o modo *Repository* apuntando a ese archivo). Construye la imagen directamente desde GitHub, guarda los datos en el volumen `cestaola-datos` y usa el puerto 8000. La contraseña de admin va en *Environment variables* (`CESTAOLA_ADMIN_PASSWORD`); si no la pones, se genera y sale en el registro del contenedor `cestaola`.
+
 **Actualizar:** `bash deploy/docker-actualizar.sh` (también funciona `deploy/actualizar.sh`, que detecta Docker). **Registro:** `docker compose logs -f`.
 
 Si Docker va dentro de un LXC de Proxmox, activa antes en el Proxmox `pct set <id> --features nesting=1,keyctl=1` y reinicia el LXC.
