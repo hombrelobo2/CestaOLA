@@ -229,40 +229,55 @@ def opcion_pago(a, clave):
 
 def por_receptor(a=None):
     """Cuánto dinero tiene (o debe recibir) cada organizador, cuánto ha entregado ya y cuánto le queda
-    por entregar. El encargado de fondos no entrega a nadie: lo suyo ya está en caja."""
+    por entregar. Agrupa por persona, aunque haya cobrado de varias formas (Bizum y en mano).
+    El encargado de fondos no entrega a nadie: lo suyo ya está en caja."""
     a = a or ajustes()
     db = get_db()
-    entregado = {(r["metodo"], r["receptor"]): r["total"] for r in db.execute(
-        "SELECT metodo, receptor, SUM(importe_cent) AS total FROM entregas GROUP BY metodo, receptor")}
+    entregado = {r["receptor"]: r["total"] for r in db.execute(
+        "SELECT receptor, SUM(importe_cent) AS total FROM entregas GROUP BY receptor")}
+    actuales = {r["nombre"] for r in a["bizum"] + a["mano"]}
     fondos = a["fondos"]["nombre"] if a["fondos"] else None
     filas = []
-    for r in _por_receptor_compras(db):
+    for r in db.execute(
+        """
+        SELECT receptor,
+          group_concat(DISTINCT metodo) AS metodos,
+          COALESCE(SUM(CASE WHEN estado='confirmado' THEN cantidad*precio_cent END),0) AS confirmado,
+          COALESCE(SUM(CASE WHEN estado='pendiente' THEN cantidad*precio_cent END),0) AS pendiente,
+          COUNT(CASE WHEN estado='pendiente' THEN 1 END) AS n_pend,
+          COALESCE(SUM(CASE WHEN estado='confirmado' THEN cantidad END),0) AS papeletas
+        FROM compras WHERE estado != 'rechazado'
+        GROUP BY receptor ORDER BY receptor COLLATE NOCASE
+        """
+    ):
         d = dict(r)
+        d["metodos"] = sorted(set((d["metodos"] or "").split(",")) - {""})
+        d["metodo"] = d["metodos"][0] if d["metodos"] else "mano"
         d["encargado"] = bool(fondos and d["receptor"] == fondos)
-        d["entregado"] = entregado.get((d["metodo"], d["receptor"]), 0)
+        d["antiguo"] = bool(d["receptor"]) and d["receptor"] not in actuales
+        d["entregado"] = entregado.get(d["receptor"], 0)
         d["por_entregar"] = 0 if d["encargado"] else max(0, d["confirmado"] - d["entregado"])
         d["tel"] = telefono_receptor(a, d["receptor"]) if d["receptor"] else ""
-        d["papeletas"] = d["papeletas"] or 0
         filas.append(d)
     return filas
 
 
+def unir_receptor(viejo, nuevo, a=None):
+    """Pasa las reservas (y entregas) de un nombre de organizador antiguo a uno actual.
+    Si el destino es el encargado de fondos, sus entregas sobran: lo suyo ya está en caja."""
+    a = a or ajustes()
+    db = get_db()
+    n = db.execute("UPDATE compras SET receptor=?, receptor_tel=? WHERE receptor=?",
+                   (nuevo, telefono_receptor(a, nuevo), viejo)).rowcount
+    if a["fondos"] and a["fondos"]["nombre"] == nuevo:
+        db.execute("DELETE FROM entregas WHERE receptor=?", (viejo,))
+    else:
+        db.execute("UPDATE entregas SET receptor=? WHERE receptor=?", (nuevo, viejo))
+    return n
+
+
 def entregas():
     return get_db().execute("SELECT * FROM entregas ORDER BY id DESC").fetchall()
-
-
-def _por_receptor_compras(db):
-    return db.execute(
-        """
-        SELECT metodo, receptor,
-          COALESCE(SUM(CASE WHEN estado='confirmado' THEN cantidad*precio_cent END),0) AS confirmado,
-          COALESCE(SUM(CASE WHEN estado='pendiente' THEN cantidad*precio_cent END),0) AS pendiente,
-          COUNT(CASE WHEN estado='pendiente' THEN 1 END) AS n_pend,
-          SUM(CASE WHEN estado='confirmado' THEN cantidad END) AS papeletas
-        FROM compras WHERE estado != 'rechazado'
-        GROUP BY metodo, receptor ORDER BY metodo, receptor COLLATE NOCASE
-        """
-    ).fetchall()
 
 
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]

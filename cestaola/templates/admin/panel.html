@@ -54,10 +54,20 @@
       <thead><tr><th>Organizador</th><th class="num">Cobrado</th><th class="num">Entregado</th><th class="num">Por entregar</th><th class="num">Por cobrar</th><th></th></tr></thead>
       <tbody>
       {% for r in receptores %}
-      {% set clave = r.metodo ~ '|' ~ r.receptor %}
+      {% set clave = ('*' if r.metodos|length > 1 else r.metodo) ~ '|' ~ r.receptor %}
       <tr>
-        <td class="principal"><a href="{{ url_for('admin', estado=filtro, quien=clave) }}" style="text-decoration:none">{{ '📱 Bizum' if r.metodo == 'bizum' else '💶 Mano' }} · <b>{{ r.receptor or 'sin indicar' }}</b></a>
-          {% if r.encargado %}<div class="peq" style="color:var(--abeto)">🏦 Encargado de fondos: ya está en caja</div>{% endif %}</td>
+        <td class="principal"><a href="{{ url_for('admin', estado=filtro, quien=clave) }}" style="text-decoration:none">{% for m in r.metodos %}{{ '📱 Bizum' if m == 'bizum' else '💶 Mano' }}{{ ' + ' if not loop.last }}{% endfor %} · <b>{{ r.receptor or 'sin indicar' }}</b></a>
+          {% if r.encargado %}<div class="peq" style="color:var(--abeto)">🏦 Encargado de fondos: ya está en caja</div>{% endif %}
+          {% if r.antiguo or not r.receptor %}
+          {% set opciones = [] %}{% for o in aj.bizum + aj.mano %}{% if o.nombre not in opciones %}{% set _ = opciones.append(o.nombre) %}{% endif %}{% endfor %}
+          {% if opciones %}
+          <form method="post" action="{{ url_for('admin_unir_receptor') }}" class="form-unir" data-confirmar="¿Pasar todas las reservas de «{{ r.receptor or 'sin indicar' }}» al organizador elegido?">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="viejo" value="{{ r.receptor }}">
+            <span class="peq" style="color:#7a5a12">⚠ {{ 'No está en Ajustes.' if r.receptor else 'Sin organizador.' }} Es de:</span>
+            <select name="nuevo" aria-label="Organizador actual">{% for o in opciones %}<option>{{ o }}</option>{% endfor %}</select>
+            <button class="btn sec peq">Unir</button>
+          </form>
+          {% endif %}{% endif %}</td>
         <td class="num" data-etq="Cobrado">{{ r.confirmado|euros }}</td>
         <td class="num" data-etq="Entregado">{% if r.encargado %}—{% else %}{{ r.entregado|euros }}{% endif %}</td>
         <td class="num" data-etq="Por entregar">{% if r.por_entregar %}<b style="color:#7a5a12">{{ r.por_entregar|euros }}</b>{% else %}—{% endif %}</td>
@@ -69,7 +79,7 @@
           {% else %}<a class="muted peq" href="{{ url_for('admin_ajustes') }}#fondos" title="Apunta su móvil en Ajustes para poder avisarle">sin móvil</a>{% endif %}
           <form method="post" action="{{ url_for('admin_entrega_nueva') }}" class="form-entrega">
             <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-            <input type="hidden" name="metodo" value="{{ r.metodo }}"><input type="hidden" name="receptor" value="{{ r.receptor }}">
+            <input type="hidden" name="receptor" value="{{ r.receptor }}">
             <input type="text" name="importe" inputmode="decimal" value="{{ '%.2f'|format(r.por_entregar / 100)|replace('.', ',') }}" class="inline-input" aria-label="Importe entregado por {{ r.receptor }}">
             <button class="btn verde peq" title="Apuntar lo que ha entregado">💶 Entregado</button>
           </form>
@@ -107,7 +117,7 @@
       <a href="{{ url_for('admin', estado=k, quien=quien) }}" class="{{ 'activo' if filtro == k }}">{{ t }}</a>
       {% endfor %}
     </nav>
-    {% if quien %}<p class="peq">Mostrando solo <b>{{ quien.replace('|', ' a ').replace('bizum', 'Bizum').replace('mano', 'en mano') }}</b> · <a href="{{ url_for('admin', estado=filtro) }}">ver todos</a></p>{% endif %}
+    {% if quien %}<p class="peq">Mostrando solo <b>{{ quien.replace('*|', 'los pagos a ').replace('|', ' a ').replace('bizum', 'Bizum').replace('mano', 'en mano') }}</b> · <a href="{{ url_for('admin', estado=filtro) }}">ver todos</a></p>{% endif %}
     <div class="tabla-env">
       <table class="tabla tarjetas-movil">
         <thead><tr><th>Concepto · nombre</th><th class="num">Papeletas</th><th class="num">Importe</th><th>Pago</th><th>Fecha</th><th>Estado</th><th></th></tr></thead>
