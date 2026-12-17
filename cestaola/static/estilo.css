@@ -331,6 +331,10 @@ details.plegable summary { cursor: pointer; font-weight: 600; color: var(--vino)
   .tarjetas-movil td.acciones-persona { white-space: normal !important; }
   .tarjetas-movil td.acciones-persona .btn { flex: 1 1 auto; }
   .tarjetas-movil td:last-child form { display: inline; }
+  .tarjetas-movil td[data-etq]::before { content: attr(data-etq) " "; display: block; color: var(--suave); font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; }
+  .tarjetas-movil td.acciones form.form-entrega { display: flex; width: 100%; gap: 6px; }
+  .tarjetas-movil .form-entrega .inline-input { flex: 1 1 0; width: auto; }
+  .tarjetas-movil .form-entrega .btn { flex: 0 0 auto; }
   .titulo-seccion form { width: 100%; display: flex; justify-content: center; gap: 8px; align-items: center; }
 }
 .pie .version { opacity: .75; font-variant-numeric: tabular-nums; }
@@ -409,6 +413,10 @@ details.plegable summary { cursor: pointer; font-weight: 600; color: var(--vino)
 .lista-ganadores .detalle { color: var(--suave); font-size: .9rem; }
 .lista-ganadores .aviso-tel { color: var(--rojo); font-size: .82rem; }
 .lista-ganadores .btn { flex: none; }
+
+/* Dinero pendiente de entregar al encargado de fondos */
+.form-entrega { display: inline-flex; gap: 4px; align-items: center; }
+.form-entrega .inline-input { width: 80px; }
 
 /* Entrega de premios */
 .lista-sorteo .entrega { flex: 1 1 100%; display: flex; gap: 8px; flex-wrap: wrap; }

@@ -13,6 +13,7 @@ Los organizadores, desde `/admin`:
 
 - **Confirman los pagos** con un toque (*✓ Cobrado*). Hasta entonces las papeletas no entran en la bolsa.
 - Ven **quién tiene el dinero**: cuánto ha cobrado y cuánto le falta por cobrar cada organizador, y pueden filtrar los pagos de cada uno.
+- Eligen un **encargado de fondos**. El resto le va entregando lo cobrado: el panel enseña lo **pendiente de entregar** de cada uno, un botón **💬 Avisar** (WhatsApp con el importe y el nombre y móvil del encargado) y otro para apuntar lo **entregado**, con historial y «deshacer».
 - Dan de alta a mano a quien paga sin usar la web.
 - Gestionan los **lotes** (foto desde el móvil, descripción y precio).
 - **Cierran la venta** e imprimen el **PDF de papeletas**: A4 con 10 papeletas de **10 × 5 cm**, una por participación confirmada, con el nombre en grande y línea de corte.
@@ -57,7 +58,7 @@ bash /opt/cestaola/deploy/install.sh
 
 Al terminar te muestra la dirección (`http://IP:8000`) y la **contraseña de admin** que ha generado.
 
-Ya puedes probarla desde tu red local. Entra en `/admin` → **Ajustes** y pon título, precio por papeleta, fecha del sorteo, **quién recibe Bizum** (nombre y teléfono, los que queráis) y **quién recoge en mano** (solo nombre). Luego, en **Lotes**, añade los premios.
+Ya puedes probarla desde tu red local. Entra en `/admin` → **Ajustes** y pon título, precio por papeleta, fecha del sorteo, **quién recibe Bizum** (nombre y teléfono, los que queráis) y **quién recoge en mano** (nombre y, si quieres, móvil). Si una persona junta todo el dinero, márcala como **encargado de fondos**. Luego, en **Lotes**, añade los premios.
 
 ### Configuración
 

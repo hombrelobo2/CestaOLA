@@ -67,6 +67,15 @@ CREATE TABLE IF NOT EXISTS ticket_premios (
     PRIMARY KEY (ticket_id, premio_id)
 );
 
+-- Dinero que cada organizador ya ha pasado al encargado de fondos (o ingresado)
+CREATE TABLE IF NOT EXISTS entregas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    metodo TEXT NOT NULL CHECK (metodo IN ('bizum','mano')),
+    receptor TEXT NOT NULL DEFAULT '',
+    importe_cent INTEGER NOT NULL CHECK (importe_cent > 0),
+    creado TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_compras_persona ON compras(persona_id);
 """
 
@@ -75,7 +84,8 @@ DEFAULTS = {
     "texto": "¡Participa en el sorteo de la cesta de este año! Cada papeleta va a la bolsa con tu nombre.",
     "precio_cent": "200",
     "bizum": "[]",                # [{"nombre": "Ana", "tel": "600 111 222"}, ...]
-    "mano": "[]",                 # [{"nombre": "Luis"}, ...]
+    "mano": "[]",                 # [{"nombre": "Luis", "tel": "600 ..."}, ...] (tel opcional)
+    "fondos": "",                 # nombre del encargado de fondos (uno de los de Bizum o en mano)
     "ubicaciones": "[]",          # dónde se guardan los premios pendientes: [{"nombre": "Despacho de Ana"}, ...]
     "prefijo": "CESTA",
     "max_por_compra": "50",
@@ -166,19 +176,36 @@ def ajustes():
         }
     a["publicar_ganadores"] = a["publicar_ganadores"] == "1"
     a["bizum"] = _lista(a["bizum"], ("nombre", "tel"))
-    a["mano"] = _lista(a["mano"], ("nombre",))
+    a["mano"] = _lista(a["mano"], ("nombre",), opcionales=("tel",))
+    a["fondos"] = encargado_fondos(a)
     a["ubicaciones"] = [u["nombre"] for u in _lista(a["ubicaciones"], ("nombre",))]
     a["opciones_pago"] = opciones_pago(a)
     return a
 
 
-def _lista(texto, campos):
+def _lista(texto, campos, opcionales=()):
     try:
         datos = json.loads(texto or "[]")
     except ValueError:
         return []
-    return [{c: str(d.get(c, "")).strip() for c in campos} for d in datos
+    return [{c: str(d.get(c, "")).strip() for c in campos + tuple(opcionales)} for d in datos
             if isinstance(d, dict) and all(str(d.get(c, "")).strip() for c in campos)]
+
+
+def telefono_receptor(a, nombre):
+    """Móvil de un organizador por su nombre (primero Bizum, luego en mano). '' si no hay."""
+    for r in a["bizum"] + a["mano"]:
+        if r["nombre"] == nombre and r.get("tel"):
+            return r["tel"]
+    return ""
+
+
+def encargado_fondos(a):
+    """{'nombre', 'tel'} del encargado de fondos, o None si no hay (o ya no está en la lista)."""
+    nombre = (a.get("fondos") if isinstance(a.get("fondos"), str) else "") or ""
+    if not nombre or nombre not in {r["nombre"] for r in a["bizum"] + a["mano"]}:
+        return None
+    return {"nombre": nombre, "tel": telefono_receptor(a, nombre)}
 
 
 def opciones_pago(a):
@@ -200,14 +227,38 @@ def opcion_pago(a, clave):
     return None
 
 
-def por_receptor():
-    """Cuánto dinero tiene (o debe recibir) cada organizador."""
-    return get_db().execute(
+def por_receptor(a=None):
+    """Cuánto dinero tiene (o debe recibir) cada organizador, cuánto ha entregado ya y cuánto le queda
+    por entregar. El encargado de fondos no entrega a nadie: lo suyo ya está en caja."""
+    a = a or ajustes()
+    db = get_db()
+    entregado = {(r["metodo"], r["receptor"]): r["total"] for r in db.execute(
+        "SELECT metodo, receptor, SUM(importe_cent) AS total FROM entregas GROUP BY metodo, receptor")}
+    fondos = a["fondos"]["nombre"] if a["fondos"] else None
+    filas = []
+    for r in _por_receptor_compras(db):
+        d = dict(r)
+        d["encargado"] = bool(fondos and d["receptor"] == fondos)
+        d["entregado"] = entregado.get((d["metodo"], d["receptor"]), 0)
+        d["por_entregar"] = 0 if d["encargado"] else max(0, d["confirmado"] - d["entregado"])
+        d["tel"] = telefono_receptor(a, d["receptor"]) if d["receptor"] else ""
+        d["papeletas"] = d["papeletas"] or 0
+        filas.append(d)
+    return filas
+
+
+def entregas():
+    return get_db().execute("SELECT * FROM entregas ORDER BY id DESC").fetchall()
+
+
+def _por_receptor_compras(db):
+    return db.execute(
         """
         SELECT metodo, receptor,
           COALESCE(SUM(CASE WHEN estado='confirmado' THEN cantidad*precio_cent END),0) AS confirmado,
           COALESCE(SUM(CASE WHEN estado='pendiente' THEN cantidad*precio_cent END),0) AS pendiente,
-          COUNT(CASE WHEN estado='pendiente' THEN 1 END) AS n_pend
+          COUNT(CASE WHEN estado='pendiente' THEN 1 END) AS n_pend,
+          SUM(CASE WHEN estado='confirmado' THEN cantidad END) AS papeletas
         FROM compras WHERE estado != 'rechazado'
         GROUP BY metodo, receptor ORDER BY metodo, receptor COLLATE NOCASE
         """

@@ -34,6 +34,7 @@
   <div class="cifras" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom:16px">
     <div class="cifra"><b>{{ res.recaudado|euros }}</b><span>confirmado · {{ res.papeletas }} papeletas</span></div>
     <div class="cifra"><b style="color:#7a5a12">{{ res.pendiente|euros }}</b><span>pendiente · {{ res.papeletas_pend }} papeletas</span></div>
+    {% if por_entregar %}<div class="cifra"><b style="color:#7a5a12">{{ por_entregar|euros }}</b><span>cobrado, aún sin entregar{{ (' a ' ~ aj.fondos.nombre) if aj.fondos }}</span></div>{% endif %}
     <div class="cifra"><b style="color:var(--tinta)">{{ res.coste|euros }}</b><span>valor de los lotes</span></div>
     <div class="cifra"><b class="{{ 'positivo' if res.balance >= 0 else 'negativo' }}">{{ res.balance|euros }}</b><span>balance</span></div>
   </div>
@@ -45,21 +46,58 @@
   </div>
 
   {% if receptores %}
-  <div class="tarjeta" style="margin-bottom:18px">
+  <div class="tarjeta" id="fondos" style="margin-bottom:18px">
     <h3>¿Quién tiene el dinero?</h3>
-    <div class="tabla-env"><table class="tabla">
-      <thead><tr><th>Organizador</th><th class="num">Cobrado</th><th class="num">Por cobrar</th></tr></thead>
+    {% if aj.fondos %}<p class="peq muted" style="margin-top:-6px">🏦 Encargado de fondos: <b>{{ aj.fondos.nombre }}</b>{% if aj.fondos.tel %} · {{ aj.fondos.tel }}{% endif %}</p>
+    {% else %}<p class="peq muted" style="margin-top:-6px">Sin encargado de fondos: «por entregar» es lo que falta por ingresar. Puedes elegirlo en <a href="{{ url_for('admin_ajustes') }}#fondos">Ajustes</a>.</p>{% endif %}
+    <div class="tabla-env"><table class="tabla tarjetas-movil">
+      <thead><tr><th>Organizador</th><th class="num">Cobrado</th><th class="num">Entregado</th><th class="num">Por entregar</th><th class="num">Por cobrar</th><th></th></tr></thead>
       <tbody>
       {% for r in receptores %}
       {% set clave = r.metodo ~ '|' ~ r.receptor %}
       <tr>
-        <td><a href="{{ url_for('admin', estado=filtro, quien=clave) }}" style="text-decoration:none">{{ '📱 Bizum' if r.metodo == 'bizum' else '💶 Mano' }} · <b>{{ r.receptor or 'sin indicar' }}</b></a></td>
-        <td class="num">{{ r.confirmado|euros }}</td>
-        <td class="num">{% if r.pendiente %}{{ r.pendiente|euros }} <span class="muted peq">({{ r.n_pend }})</span>{% else %}—{% endif %}</td>
+        <td class="principal"><a href="{{ url_for('admin', estado=filtro, quien=clave) }}" style="text-decoration:none">{{ '📱 Bizum' if r.metodo == 'bizum' else '💶 Mano' }} · <b>{{ r.receptor or 'sin indicar' }}</b></a>
+          {% if r.encargado %}<div class="peq" style="color:var(--abeto)">🏦 Encargado de fondos: ya está en caja</div>{% endif %}</td>
+        <td class="num" data-etq="Cobrado">{{ r.confirmado|euros }}</td>
+        <td class="num" data-etq="Entregado">{% if r.encargado %}—{% else %}{{ r.entregado|euros }}{% endif %}</td>
+        <td class="num" data-etq="Por entregar">{% if r.por_entregar %}<b style="color:#7a5a12">{{ r.por_entregar|euros }}</b>{% else %}—{% endif %}</td>
+        <td class="num" data-etq="Por cobrar">{% if r.pendiente %}{{ r.pendiente|euros }} <span class="muted peq">({{ r.n_pend }})</span>{% else %}—{% endif %}</td>
+        <td class="acciones" style="white-space:nowrap">
+          {% if r.por_entregar %}
+          {% set wa = whatsapp_fondos(r) %}
+          {% if wa %}<a class="btn wa peq" href="{{ wa }}" target="_blank" rel="noopener" title="Avisarle de lo que tiene pendiente de entregar">💬 Avisar</a>
+          {% else %}<a class="muted peq" href="{{ url_for('admin_ajustes') }}#fondos" title="Apunta su móvil en Ajustes para poder avisarle">sin móvil</a>{% endif %}
+          <form method="post" action="{{ url_for('admin_entrega_nueva') }}" class="form-entrega">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="hidden" name="metodo" value="{{ r.metodo }}"><input type="hidden" name="receptor" value="{{ r.receptor }}">
+            <input type="text" name="importe" inputmode="decimal" value="{{ '%.2f'|format(r.por_entregar / 100)|replace('.', ',') }}" class="inline-input" aria-label="Importe entregado por {{ r.receptor }}">
+            <button class="btn verde peq" title="Apuntar lo que ha entregado">💶 Entregado</button>
+          </form>
+          {% endif %}
+        </td>
       </tr>
       {% endfor %}
       </tbody>
     </table></div>
+    {% if entregas %}
+    <details style="margin-top:12px">
+      <summary class="peq">📒 Entregas apuntadas ({{ entregas|length }})</summary>
+      <div class="tabla-env"><table class="tabla">
+        <thead><tr><th>Fecha</th><th>Quién</th><th class="num">Importe</th><th></th></tr></thead>
+        <tbody>
+        {% for e in entregas %}
+        <tr>
+          <td class="muted peq">{{ e.creado[5:16] }}</td>
+          <td>{{ '📱' if e.metodo == 'bizum' else '💶' }} {{ e.receptor or 'sin indicar' }}</td>
+          <td class="num">{{ e.importe_cent|euros }}</td>
+          <td><form method="post" action="{{ url_for('admin_entrega_borrar', eid=e.id) }}" data-confirmar="¿Deshacer la entrega de {{ e.importe_cent|euros }} de {{ e.receptor }}?">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn fantasma peq">Deshacer</button></form></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </details>
+    {% endif %}
   </div>
   {% endif %}
 
