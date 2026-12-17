@@ -3,6 +3,7 @@
 """CestaOLA: web para el sorteo de la cesta de la empresa."""
 import csv
 import hmac
+import html
 import io
 import json
 import os
@@ -200,6 +201,31 @@ def create_app(test_config=None):
             cierre = "Habla con la organización para recogerlo." if len(pendientes) == 1 else "Habla con la organización para recogerlos."
         lineas += ["", cierre, f"🎟️ {url_externa('mi', token=persona['token'])}"]
         return f"https://wa.me/{num}?text={quote(chr(10).join(lineas))}"
+
+    def whatsapp_fondos(r):
+        """wa.me al organizador r (fila de D.por_receptor) con lo que tiene pendiente de entregar."""
+        num = telefono_wa(r["tel"])
+        if not num or r["encargado"] or r["por_entregar"] <= 0:
+            return ""
+        aj = g.aj if "aj" in g else D.ajustes()
+        pila = r["receptor"].split()[0]
+        como = "por Bizum" if r["metodo"] == "bizum" else "en mano"
+        n = r["papeletas"]
+        lineas = [f"Hola {pila} 👋",
+                  f"Del {aj['titulo']} llevas cobrados {euros(r['confirmado'])} {como} "
+                  f"({n} papeleta{'s' if n != 1 else ''})."]
+        if r["entregado"]:
+            lineas.append(f"Ya has entregado {euros(r['entregado'])}, ¡gracias!")
+        f = aj["fondos"]
+        if f:
+            quien = f["nombre"] + (f" ({f['tel']})" if f["tel"] else "")
+            lineas.append(f"Quedan {euros(r['por_entregar'])} pendientes de entregar a {quien}, que es quien guarda los fondos.")
+        else:
+            lineas.append(f"Quedan {euros(r['por_entregar'])} pendientes de ingresar.")
+        lineas += ["", "¡Gracias por echar una mano con el sorteo! 🙌"]
+        return f"https://wa.me/{num}?text={quote(chr(10).join(lineas))}"
+
+    app.jinja_env.globals["whatsapp_fondos"] = whatsapp_fondos
 
     def nombre_resguardo(nombre, sufijo):
         """Siempre igual: resguardo-Nombre-Apellido-CESTA-0017 (o ...-resumen si junta varias reservas)."""
@@ -465,10 +491,49 @@ def create_app(test_config=None):
             ultima = D.get_db().execute(
                 "SELECT c.*, pe.nombre, pe.token, pe.telefono FROM compras c JOIN personas pe ON pe.id=c.persona_id WHERE c.id=?",
                 (session.pop("ultima_alta"),)).fetchone()
+        receptores = D.por_receptor()
         return render_template("admin/panel.html", compras=compras, filtro=filtro, quien=quien, ultima=ultima,
                                url_mi=lambda t: url_externa("mi", token=t),
                                res=D.resumen(), personas=personas, repetidos=repetidos,
-                               receptores=D.por_receptor())
+                               receptores=receptores, entregas=D.entregas(),
+                               por_entregar=sum(r["por_entregar"] for r in receptores))
+
+    @app.post("/admin/entregas")
+    @solo_admin
+    def admin_entrega_nueva():
+        """Apunta que un organizador ha entregado (o ingresado) parte del dinero que tenía."""
+        metodo, receptor = request.form.get("metodo"), request.form.get("receptor", "")
+        fila = next((r for r in D.por_receptor() if r["metodo"] == metodo and r["receptor"] == receptor), None)
+        importe = a_cent(request.form.get("importe"))
+        if not fila or fila["encargado"]:
+            abort(404)
+        if not importe:
+            flash("Escribe cuánto ha entregado.", "error")
+        elif importe > fila["por_entregar"]:
+            flash(f"{receptor or 'Ese organizador'} solo tiene {euros(fila['por_entregar'])} pendientes de entregar. "
+                  "No se ha apuntado nada.", "error")
+        else:
+            D.get_db().execute("INSERT INTO entregas (metodo, receptor, importe_cent) VALUES (?, ?, ?)",
+                               (metodo, receptor, importe))
+            D.get_db().commit()
+            quedan = fila["por_entregar"] - importe
+            aj = D.ajustes()
+            destino = f" a {aj['fondos']['nombre']}" if aj["fondos"] else ""
+            telegram.enviar_en_segundo_plano(
+                aj["telegram_token"], aj["telegram_chats"],
+                f"💶 <b>{html.escape(aj['titulo'])}</b> · {html.escape(receptor or 'Sin nombre')} ha entregado "
+                f"{euros(importe)}{html.escape(destino)}. Le quedan {euros(quedan)} por entregar.")
+            flash(f"💶 Apuntado: {receptor} ha entregado {euros(importe)}{destino}. "
+                  + (f"Le quedan {euros(quedan)}." if quedan else "Ya no le queda nada pendiente."), "ok")
+        return redirect(url_for("admin") + "#fondos")
+
+    @app.post("/admin/entregas/<int:eid>/borrar")
+    @solo_admin
+    def admin_entrega_borrar(eid):
+        D.get_db().execute("DELETE FROM entregas WHERE id=?", (eid,))
+        D.get_db().commit()
+        flash("Entrega deshecha.", "ok")
+        return redirect(url_for("admin") + "#fondos")
 
     @app.post("/admin/compra/<int:cid>/<accion>")
     @solo_admin
@@ -790,7 +855,13 @@ def create_app(test_config=None):
                     bizum.append({"nombre": n, "tel": t})
                 elif n or t:
                     flash("Cada Bizum necesita nombre y teléfono; se ha ignorado una fila incompleta.", "error")
-            mano = [{"nombre": " ".join(n.split())[:40]} for n in request.form.getlist("mano_nombre") if n.strip()]
+            nombres_mano = request.form.getlist("mano_nombre")
+            tels_mano = request.form.getlist("mano_tel") + [""] * len(nombres_mano)
+            mano = [{"nombre": " ".join(n.split())[:40], "tel": " ".join(t.split())[:20]}
+                    for n, t in zip(nombres_mano, tels_mano) if n.strip()]
+            nombres = {r["nombre"] for r in bizum + mano}
+            fondos = " ".join((request.form.get("fondos") or "").split())
+            D.guardar_ajuste("fondos", fondos if fondos in nombres else "")
             D.guardar_ajuste("bizum", json.dumps(bizum, ensure_ascii=False))
             D.guardar_ajuste("mano", json.dumps(mano, ensure_ascii=False))
             ubic = [{"nombre": " ".join(n.split())[:60]} for n in request.form.getlist("ubicacion") if n.strip()]
@@ -908,6 +979,7 @@ def create_app(test_config=None):
         db.execute("UPDATE premios SET ganador_id=NULL, entregado=0, guardado=''")
         db.execute("DELETE FROM compras")
         db.execute("DELETE FROM personas")
+        db.execute("DELETE FROM entregas")
         if borrar_tickets:
             tickets_fuera = [r[0] for r in db.execute("SELECT archivo FROM tickets")]
             n_tickets = len(tickets_fuera)
@@ -919,7 +991,7 @@ def create_app(test_config=None):
             db.execute("DELETE FROM ticket_premios")
             db.execute("DELETE FROM premios")
         # numeración desde 1 (los conceptos vuelven a PREFIJO-0001)
-        db.execute("DELETE FROM sqlite_sequence WHERE name IN ('compras','personas'"
+        db.execute("DELETE FROM sqlite_sequence WHERE name IN ('compras','personas','entregas'"
                    + (",'premios'" if borrar_lotes else "") + (",'tickets'" if borrar_tickets else "") + ")")
         D.guardar_ajuste("estado", "abierta")
         D.guardar_ajuste("publicar_ganadores", "0")

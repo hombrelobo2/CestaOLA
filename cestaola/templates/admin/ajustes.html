@@ -67,11 +67,25 @@
     {% endfor %}
 
     <h3 style="margin-top:22px">💶 Quién recoge el dinero en mano</h3>
-    <p class="ayuda" style="margin-top:-4px">Solo el nombre. Si no pones a nadie, aparece "En mano" sin más.</p>
-    <div class="dos-col">
+    <p class="ayuda" style="margin-top:-4px">El móvil es opcional: sirve para avisarle por WhatsApp del dinero que tiene pendiente de entregar. Si no pones a nadie, aparece "En mano" sin más.</p>
     {% for m in aj.mano + [{}, {}] %}
-      <input type="text" name="mano_nombre" maxlength="40" value="{{ m.nombre or '' }}" placeholder="Nombre (ej. Luis)" aria-label="Nombre" style="margin-bottom:10px">
+    <div class="dos-col fila-receptor">
+      <input type="text" name="mano_nombre" maxlength="40" value="{{ m.nombre or '' }}" placeholder="Nombre (ej. Luis)" aria-label="Nombre">
+      <input type="tel" name="mano_tel" maxlength="20" value="{{ m.tel or '' }}" placeholder="Móvil (opcional)" aria-label="Móvil">
+    </div>
     {% endfor %}
+
+    <h3 style="margin-top:22px" id="fondos">🏦 Encargado de fondos</h3>
+    <p class="ayuda" style="margin-top:-4px">Quien junta todo el dinero. El resto de organizadores se lo van entregando, y su nombre y su móvil salen en el aviso de «pendiente de entregar». Lo que cobra él mismo ya cuenta como dinero en caja.</p>
+    {% set nombres_fondos = [] %}
+    {% for r in aj.bizum + aj.mano %}{% if r.nombre not in nombres_fondos %}{% set _ = nombres_fondos.append(r.nombre) %}{% endif %}{% endfor %}
+    <div class="campo">
+      <select name="fondos" aria-label="Encargado de fondos">
+        <option value="">— Nadie (el dinero se ingresa directamente) —</option>
+        {% for n in nombres_fondos %}<option value="{{ n }}" {{ 'selected' if aj.fondos and aj.fondos.nombre == n }}>{{ n }}</option>{% endfor %}
+      </select>
+      {% if aj.fondos and not aj.fondos.tel %}<p class="ayuda" style="color:#7a5a12">⚠ {{ aj.fondos.nombre }} no tiene móvil apuntado arriba: el aviso saldrá solo con su nombre.</p>{% endif %}
+      {% if not nombres_fondos %}<p class="ayuda">Primero apunta arriba quién recibe Bizum o recoge en mano y guarda.</p>{% endif %}
     </div>
     <h3 style="margin-top:22px">📦 Dónde se guardan los premios</h3>
     <p class="ayuda" style="margin-top:-4px">Para los premios que nadie ha recogido todavía. Salen como opciones al asignar el premio y en el WhatsApp al ganador.</p>

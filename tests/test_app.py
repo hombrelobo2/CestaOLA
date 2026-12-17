@@ -386,5 +386,70 @@ def test_flujo_completo():
     return tmp
 
 
+def test_fondos_y_entregas():
+    """Encargado de fondos, dinero pendiente de entregar, aviso por WhatsApp y entregas apuntadas."""
+    from urllib.parse import unquote
+    tmp = tempfile.mkdtemp()
+    app = create_app({"DATA_DIR": tmp, "ADMIN_PASSWORD": "secreta", "SECRET_KEY": "x",
+                      "SESSION_COOKIE_SECURE": False, "TESTING": True})
+    from cestaola import telegram as tg
+    enviados = []
+    tg.enviar_en_segundo_plano = lambda token, chats, texto: enviados.append(texto)
+    c = app.test_client()
+    tok = _csrf(c.get("/").text)
+    c.post("/admin/login", data={"_csrf": tok, "clave": "secreta"})
+    tok = _csrf(c.get("/admin/ajustes").text)
+    c.post("/admin/ajustes", data={"_csrf": tok, "precio": "5", "titulo": "Sorteo OLA", "prefijo": "OLA",
+                                   "max_por_compra": "50", "bizum_nombre": ["Ana", ""], "bizum_tel": ["600111222", ""],
+                                   "mano_nombre": ["Luis", "Ana", ""], "mano_tel": ["611 222 333", "", ""],
+                                   "fondos": "Ana"})
+    r = c.get("/admin/ajustes").text
+    assert 'value="611 222 333"' in r and '<option value="Ana" selected>' in r
+    # Luis cobra 9 papeletas en mano (45 €), Ana 2 por Bizum (10 €)
+    for pago, n in (("mano:0", 9), ("bizum:0", 2)):
+        c.post("/admin/compra/nueva", data={"_csrf": tok, "nombre": f"P {pago}", "cantidad": str(n),
+                                            "pago": pago, "confirmada": "1"})
+    r = c.get("/admin").text
+    assert "Encargado de fondos: <b>Ana</b> · 600111222" in r
+    assert "45,00 €" in r and "cobrado, aún sin entregar a Ana" in r
+    aviso = unquote(re.search(r'href="(https://wa.me/34611222333[^"]+)"', r).group(1))
+    assert "45,00 € en mano (9 papeletas)" in aviso
+    assert "pendientes de entregar a Ana (600111222), que es quien guarda los fondos" in aviso
+    assert "cuándo" not in aviso.lower()
+    assert "wa.me/34600111222" not in r            # al encargado no se le avisa
+    # no deja apuntar más de lo pendiente
+    r = c.post("/admin/entregas", data={"_csrf": tok, "metodo": "mano", "receptor": "Luis", "importe": "50"},
+               follow_redirects=True).text
+    assert "solo tiene 45,00 €" in r
+    r = c.post("/admin/entregas", data={"_csrf": tok, "metodo": "mano", "receptor": "Luis", "importe": "20"},
+               follow_redirects=True).text
+    assert "Luis ha entregado 20,00 € a Ana. Le quedan 25,00 €" in r
+    assert any("Luis ha entregado 20,00 €" in e for e in enviados)
+    aviso = unquote(re.search(r'href="(https://wa.me/34611222333[^"]+)"', r).group(1))
+    assert "Ya has entregado 20,00 €" in aviso and "Quedan 25,00 €" in aviso
+    assert c.post("/admin/entregas", data={"_csrf": tok, "metodo": "bizum", "receptor": "Ana",
+                                           "importe": "5"}).status_code == 404
+    # deshacer
+    c.post("/admin/entregas/1/borrar", data={"_csrf": tok})
+    assert "Entregas apuntadas" not in c.get("/admin").text
+    c.post("/admin/entregas", data={"_csrf": tok, "metodo": "mano", "receptor": "Luis", "importe": "45"})
+    r = c.get("/admin").text
+    assert "cobrado, aún sin entregar" not in r and "wa.me/34611222333" not in r
+    # sin encargado: «pendiente de ingresar»
+    c.post("/admin/entregas/2/borrar", data={"_csrf": tok})
+    c.post("/admin/ajustes", data={"_csrf": tok, "precio": "5", "titulo": "Sorteo OLA", "prefijo": "OLA",
+                                   "max_por_compra": "50", "bizum_nombre": ["Ana"], "bizum_tel": ["600111222"],
+                                   "mano_nombre": ["Luis"], "mano_tel": ["611 222 333"], "fondos": ""})
+    r = c.get("/admin").text
+    assert "Sin encargado de fondos" in r
+    assert "pendientes de ingresar" in unquote(re.search(r'href="(https://wa.me/34611222333[^"]+)"', r).group(1))
+    assert "wa.me/34600111222" in r                # sin encargado, a Ana también se le puede avisar
+    # empezar de cero borra las entregas
+    c.post("/admin/entregas", data={"_csrf": tok, "metodo": "mano", "receptor": "Luis", "importe": "5"})
+    c.post("/admin/reiniciar", data={"_csrf": tok, "confirmacion": "empezar de cero"})
+    assert "Entregas apuntadas" not in c.get("/admin").text
+
+
 if __name__ == "__main__":
     test_flujo_completo()
+    test_fondos_y_entregas()
