@@ -450,6 +450,47 @@ def test_fondos_y_entregas():
     assert "Entregas apuntadas" not in c.get("/admin").text
 
 
+def test_fondos_nombres_antiguos():
+    """Un organizador que cobró por Bizum y en mano sale una sola vez; un nombre antiguo se puede unir."""
+    from urllib.parse import unquote
+    tmp = tempfile.mkdtemp()
+    app = create_app({"DATA_DIR": tmp, "ADMIN_PASSWORD": "secreta", "SECRET_KEY": "x",
+                      "SESSION_COOKIE_SECURE": False, "TESTING": True})
+    from cestaola import telegram as tg
+    tg.enviar_en_segundo_plano = lambda *a: None
+    c = app.test_client()
+    tok = _csrf(c.get("/").text)
+    c.post("/admin/login", data={"_csrf": tok, "clave": "secreta"})
+    tok = _csrf(c.get("/admin").text)
+    base = {"_csrf": tok, "precio": "2", "titulo": "Sorteo", "prefijo": "OLA", "max_por_compra": "50"}
+    # Al principio: «Lobo Larrazabal» por Bizum y Lobo y Conchi en mano
+    c.post("/admin/ajustes", data={**base, "bizum_nombre": ["Lobo Larrazabal"], "bizum_tel": ["610282987"],
+                                   "mano_nombre": ["Lobo", "Conchi"], "mano_tel": ["", "636040681"]})
+    for pago, n in (("bizum:0", 49), ("mano:0", 3), ("mano:1", 40)):
+        c.post("/admin/compra/nueva", data={"_csrf": tok, "nombre": f"P {pago}", "cantidad": str(n),
+                                            "pago": pago, "confirmada": "1"})
+    # Luego: Bizum a «Lobo», Lobo deja de recoger en mano y pasa a encargado de fondos
+    c.post("/admin/ajustes", data={**base, "bizum_nombre": ["Lobo"], "bizum_tel": ["610282987"],
+                                   "mano_nombre": ["Conchi"], "mano_tel": ["636040681"], "fondos": "Lobo"})
+    c.post("/admin/compra/nueva", data={"_csrf": tok, "nombre": "P nueva", "cantidad": "31",
+                                        "pago": "bizum:0", "confirmada": "1"})
+    c.post("/admin/entregas", data={"_csrf": tok, "receptor": "Lobo Larrazabal", "importe": "98"})
+    r = c.get("/admin").text
+    assert r.count("· <b>Lobo</b>") == 1 and "📱 Bizum + 💶 Mano · <b>Lobo</b>" in r
+    assert "No está en Ajustes" in r and 'name="viejo" value="Lobo Larrazabal"' in r
+    r = c.post("/admin/receptores/unir", data={"_csrf": tok, "viejo": "Lobo Larrazabal", "nuevo": "Lobo"},
+               follow_redirects=True).text
+    assert "Unido: 1 reserva de «Lobo Larrazabal» ahora son de Lobo" in r
+    assert "<b>Lobo Larrazabal</b>" not in r and "Entregas apuntadas" not in r
+    assert r.count("· <b>Lobo</b>") == 1 and "166,00 €" in r     # 98 + 6 + 62
+    # Conchi sigue con lo suyo y el aviso lleva a Lobo con su móvil
+    aviso = unquote(re.search(r'href="(https://wa.me/34636040681[^"]+)"', r).group(1))
+    assert "80,00 € en mano" in aviso and "entregar a Lobo (610282987)" in aviso
+    assert "quien=%2A%7CLobo" in r or "quien=*%7CLobo" in r
+    assert c.get("/admin?estado=todas&quien=*|Lobo").text.count("OLA-00") >= 3
+
+
 if __name__ == "__main__":
     test_flujo_completo()
     test_fondos_y_entregas()
+    test_fondos_nombres_antiguos()

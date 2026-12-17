@@ -209,7 +209,8 @@ def create_app(test_config=None):
             return ""
         aj = g.aj if "aj" in g else D.ajustes()
         pila = r["receptor"].split()[0]
-        como = "por Bizum" if r["metodo"] == "bizum" else "en mano"
+        como = ("entre Bizum y en mano" if len(r["metodos"]) > 1
+                else "por Bizum" if r["metodo"] == "bizum" else "en mano")
         n = r["papeletas"]
         lineas = [f"Hola {pila} 👋",
                   f"Del {aj['titulo']} llevas cobrados {euros(r['confirmado'])} {como} "
@@ -474,8 +475,11 @@ def create_app(test_config=None):
             args.append(filtro)
         if quien and "|" in quien:
             m, r = quien.split("|", 1)
-            sql += "AND c.metodo=? AND c.receptor=? "
-            args += [m, r]
+            if m in ("bizum", "mano"):
+                sql += "AND c.metodo=? "
+                args.append(m)
+            sql += "AND c.receptor=? "
+            args.append(r)
         sql += "ORDER BY c.id DESC"
         compras = D.get_db().execute(sql, args).fetchall()
         personas = D.personas_con_totales()
@@ -502,8 +506,8 @@ def create_app(test_config=None):
     @solo_admin
     def admin_entrega_nueva():
         """Apunta que un organizador ha entregado (o ingresado) parte del dinero que tenía."""
-        metodo, receptor = request.form.get("metodo"), request.form.get("receptor", "")
-        fila = next((r for r in D.por_receptor() if r["metodo"] == metodo and r["receptor"] == receptor), None)
+        receptor = request.form.get("receptor", "")
+        fila = next((r for r in D.por_receptor() if r["receptor"] == receptor), None)
         importe = a_cent(request.form.get("importe"))
         if not fila or fila["encargado"]:
             abort(404)
@@ -514,7 +518,7 @@ def create_app(test_config=None):
                   "No se ha apuntado nada.", "error")
         else:
             D.get_db().execute("INSERT INTO entregas (metodo, receptor, importe_cent) VALUES (?, ?, ?)",
-                               (metodo, receptor, importe))
+                               (fila["metodo"], receptor, importe))
             D.get_db().commit()
             quedan = fila["por_entregar"] - importe
             aj = D.ajustes()
@@ -525,6 +529,20 @@ def create_app(test_config=None):
                 f"{euros(importe)}{html.escape(destino)}. Le quedan {euros(quedan)} por entregar.")
             flash(f"💶 Apuntado: {receptor} ha entregado {euros(importe)}{destino}. "
                   + (f"Le quedan {euros(quedan)}." if quedan else "Ya no le queda nada pendiente."), "ok")
+        return redirect(url_for("admin") + "#fondos")
+
+    @app.post("/admin/receptores/unir")
+    @solo_admin
+    def admin_unir_receptor():
+        """Un nombre que ya no está en Ajustes (p. ej. «Lobo Larrazabal») pasa a ser de un organizador actual."""
+        aj = D.ajustes()
+        viejo, nuevo = request.form.get("viejo", ""), request.form.get("nuevo", "")
+        if nuevo not in {r["nombre"] for r in aj["bizum"] + aj["mano"]}:
+            flash("Elige con quién unirlo.", "error")
+        else:
+            n = D.unir_receptor(viejo, nuevo, aj)
+            D.get_db().commit()
+            flash(f"Unido: {n} reserva{'s' if n != 1 else ''} de «{viejo or 'sin indicar'}» ahora son de {nuevo}.", "ok")
         return redirect(url_for("admin") + "#fondos")
 
     @app.post("/admin/entregas/<int:eid>/borrar")
