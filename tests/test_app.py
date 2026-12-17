@@ -416,6 +416,7 @@ def test_fondos_y_entregas():
     assert "45,00 € en mano (9 papeletas)" in aviso
     assert "pendientes de entregar a Ana (600111222), que es quien guarda los fondos" in aviso
     assert "cuándo" not in aviso.lower()
+    assert "Te pagaron:\n• P mano:0: 9 papeletas · 45,00 €" in aviso
     assert "wa.me/34600111222" not in r            # al encargado no se le avisa
     # no deja apuntar más de lo pendiente
     r = c.post("/admin/entregas", data={"_csrf": tok, "metodo": "mano", "receptor": "Luis", "importe": "50"},

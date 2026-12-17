@@ -215,6 +215,14 @@ def create_app(test_config=None):
         lineas = [f"Hola {pila} 👋",
                   f"Del {aj['titulo']} llevas cobrados {euros(r['confirmado'])} {como} "
                   f"({n} papeleta{'s' if n != 1 else ''})."]
+        detalle = D.get_db().execute(
+            "SELECT pe.nombre, SUM(c.cantidad) AS n, SUM(c.cantidad*c.precio_cent) AS cent FROM compras c "
+            "JOIN personas pe ON pe.id = c.persona_id WHERE c.receptor=? AND c.estado='confirmado' "
+            "GROUP BY pe.id ORDER BY pe.nombre COLLATE NOCASE", (r["receptor"],)).fetchall()
+        if detalle:
+            lineas += ["", "Te pagaron:"]
+            lineas += [f"• {d['nombre']}: {d['n']} papeleta{'s' if d['n'] != 1 else ''} · {euros(d['cent'])}" for d in detalle]
+            lineas.append("")
         if r["entregado"]:
             lineas.append(f"Ya has entregado {euros(r['entregado'])}, ¡gracias!")
         f = aj["fondos"]
