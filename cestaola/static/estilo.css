@@ -335,7 +335,9 @@ details.plegable summary { cursor: pointer; font-weight: 600; color: var(--vino)
   .tarjetas-movil td.acciones form.form-entrega { display: flex; width: 100%; gap: 6px; }
   .tarjetas-movil .form-entrega .inline-input { flex: 1 1 0; width: auto; }
   .tarjetas-movil .form-entrega .btn { flex: 0 0 auto; }
-  .titulo-seccion form { width: 100%; display: flex; justify-content: center; gap: 8px; align-items: center; }
+  .titulo-seccion form { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; }
+  .titulo-seccion form .estado { white-space: normal; text-align: center; max-width: 100%; }
+  .titulo-seccion form .btn { white-space: nowrap; }
 }
 .pie .version { opacity: .75; font-variant-numeric: tabular-nums; }
 
