@@ -19,15 +19,16 @@
   <form method="post" class="tarjeta">
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="accion" value="ganadores">
-    <p class="muted">Saca un nombre de la bolsa y apúntalo en su lote.</p>
+    <p class="muted">Saca un nombre de la bolsa y apúntalo en su lote. Se guarda solo al elegirlo.</p>
     <ul class="lista-lotes lista-sorteo">
     {% for p in premios %}
-      <li>
+      <li data-autoguardar="{{ url_for('admin_sorteo_premio', pid=p.id) }}">
         {% if p.foto %}<img class="miniatura" src="{{ url_for('foto', nombre=p.foto) }}" alt="" loading="lazy">
         {% else %}<div class="miniatura vacia">🎁</div>{% endif %}
         <div class="info">
           <b>{{ loop.index }}. {{ p.nombre }}</b>
           <span class="detalle">{{ p.precio_cent|euros }}</span>
+          <span class="estado-guardado" aria-live="polite"></span>
         </div>
         <select name="ganador_{{ p.id }}" aria-label="Premiado/a de {{ p.nombre }}" class="{{ 'asignado' if p.ganador_id }}">
           <option value="">— sin asignar —</option>

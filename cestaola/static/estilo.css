@@ -420,6 +420,11 @@ details.plegable summary { cursor: pointer; font-weight: 600; color: var(--vino)
 .form-unir { display: flex; width: 100%; flex-basis: 100%; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 .form-unir select { width: auto; flex: 1 1 120px; padding: 6px 8px; }
 
+/* Sorteo: guardado automático por lote */
+.estado-guardado { display: block; font-size: .8rem; color: var(--suave); min-height: 1em; }
+.estado-guardado.ok { color: var(--abeto); }
+.estado-guardado.error { color: var(--vino); font-weight: 600; }
+
 /* Entrega de premios */
 .lista-sorteo .entrega { flex: 1 1 100%; display: flex; gap: 8px; flex-wrap: wrap; }
 .lista-sorteo .entrega[hidden], .lista-sorteo .entrega select[hidden] { display: none; }

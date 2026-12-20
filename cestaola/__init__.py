@@ -784,6 +784,24 @@ def create_app(test_config=None):
         return Response(datos, mimetype="application/zip", headers={
             "Content-Disposition": f"attachment; filename={nombre}", "Cache-Control": "no-store"})
 
+    def guardar_premiado(db, pid, form):
+        v = form.get(f"ganador_{pid}", type=int)
+        entregado = 1 if (v and form.get(f"entrega_{pid}") == "entregado") else 0
+        guardado = "" if (entregado or not v) else (form.get(f"guardado_{pid}") or "").strip()[:60]
+        db.execute("UPDATE premios SET ganador_id=?, entregado=?, guardado=? WHERE id=?",
+                   (v or None, entregado, guardado, pid))
+
+    @app.post("/admin/sorteo/premio/<int:pid>")
+    @solo_admin
+    def admin_sorteo_premio(pid):
+        """Guardado automático de un lote en cuanto se elige su premiado (sin pulsar «Guardar»)."""
+        db = D.get_db()
+        if not db.execute("SELECT 1 FROM premios WHERE id=?", (pid,)).fetchone():
+            abort(404)
+        guardar_premiado(db, pid, request.form)
+        db.commit()
+        return {"ok": True}
+
     @app.route("/admin/sorteo", methods=["GET", "POST"])
     @solo_admin
     def admin_sorteo():
@@ -792,11 +810,7 @@ def create_app(test_config=None):
             accion = request.form.get("accion")
             if accion == "ganadores":
                 for p in D.premios():
-                    v = request.form.get(f"ganador_{p['id']}", type=int)
-                    entregado = 1 if (v and request.form.get(f"entrega_{p['id']}") == "entregado") else 0
-                    guardado = "" if (entregado or not v) else (request.form.get(f"guardado_{p['id']}") or "").strip()[:60]
-                    db.execute("UPDATE premios SET ganador_id=?, entregado=?, guardado=? WHERE id=?",
-                               (v or None, entregado, guardado, p["id"]))
+                    guardar_premiado(db, p["id"], request.form)
                 flash("Ganadores guardados.", "ok")
             elif accion == "entregado":
                 db.execute("UPDATE premios SET entregado=1, guardado='' WHERE id=? AND ganador_id IS NOT NULL",
