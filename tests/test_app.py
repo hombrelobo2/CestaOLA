@@ -491,7 +491,34 @@ def test_fondos_nombres_antiguos():
     assert c.get("/admin?estado=todas&quien=*|Lobo").text.count("OLA-00") >= 3
 
 
+def test_sorteo_autoguardado():
+    """Elegir un premiado se guarda al momento, sin pulsar «Guardar premiados»."""
+    tmp = tempfile.mkdtemp()
+    app = create_app({"DATA_DIR": tmp, "ADMIN_PASSWORD": "secreta", "SECRET_KEY": "x",
+                      "SESSION_COOKIE_SECURE": False, "TESTING": True})
+    from cestaola import telegram as tg
+    tg.enviar_en_segundo_plano = lambda *a: None
+    c = app.test_client()
+    tok = _csrf(c.get("/").text)
+    c.post("/admin/login", data={"_csrf": tok, "clave": "secreta"})
+    tok = _csrf(c.get("/admin").text)
+    c.post("/admin/premios/nuevo", data={"_csrf": tok, "nombre": "Cesta", "precio": "85"})
+    c.post("/admin/compra/nueva", data={"_csrf": tok, "nombre": "María", "cantidad": "3", "pago": "mano:", "confirmada": "1"})
+    r = c.get("/admin/sorteo").text
+    assert 'data-autoguardar="/admin/sorteo/premio/1"' in r
+    assert c.post("/admin/sorteo/premio/1", data={"ganador_1": "1"}).status_code == 400      # sin CSRF
+    r = c.post("/admin/sorteo/premio/1", data={"_csrf": tok, "ganador_1": "1", "entrega_1": "pendiente",
+                                               "guardado_1": "Despacho"})
+    assert r.get_json() == {"ok": True}
+    r = c.get("/admin/sorteo").text
+    assert '<option value="1" selected>María</option>' in r and "🏆 María" in r
+    c.post("/admin/sorteo/premio/1", data={"_csrf": tok, "ganador_1": ""})
+    assert "🏆 María" not in c.get("/admin/sorteo").text
+    assert c.post("/admin/sorteo/premio/99", data={"_csrf": tok}).status_code == 404
+
+
 if __name__ == "__main__":
     test_flujo_completo()
     test_fondos_y_entregas()
     test_fondos_nombres_antiguos()
+    test_sorteo_autoguardado()
