@@ -143,11 +143,12 @@
     var form = li.closest('form'), aviso = li.querySelector('.estado-guardado');
     var csrf = form && form.querySelector('input[name="_csrf"]');
     var turno = 0;
-    li.querySelectorAll('select').forEach(function (sel) {
-      sel.addEventListener('change', function () {
+    li.querySelectorAll('select, input[type=text]').forEach(function (sel) {
+      sel.addEventListener('change', function () { setTimeout(guardar, 0); });   // tras los demás cambios del lote
+      function guardar() {
         var datos = new FormData();
         datos.append('_csrf', csrf ? csrf.value : '');
-        li.querySelectorAll('select').forEach(function (s) { datos.append(s.name, s.value); });
+        li.querySelectorAll('select, input[type=text]').forEach(function (s) { datos.append(s.name, s.value); });
         var mio = ++turno;
         aviso.className = 'estado-guardado'; aviso.textContent = 'Guardando…';
         var g = li.querySelector('select[name^="ganador_"]');
@@ -158,21 +159,27 @@
           .catch(function () {
             if (mio === turno) { aviso.className = 'estado-guardado error'; aviso.textContent = '⚠ No se ha guardado: pulsa «Guardar premiados»'; }
           });
-      });
+      }
     });
   });
 
   document.querySelectorAll('.entrega[data-ganador]').forEach(function (e) {
     var g = document.querySelector('select[name="' + e.dataset.ganador + '"]');
     var est = e.querySelector('.sel-entrega'), donde = e.querySelector('.sel-guardado');
+    var quien = e.querySelector('.txt-recogido');
     function pintar() {
       e.hidden = !g.value;
-      if (donde) donde.hidden = est.value === 'entregado';
+      if (donde) donde.hidden = est.value !== 'pendiente';
+      if (quien) quien.hidden = est.value !== 'otro';
     }
-    if (g) g.addEventListener('change', pintar);
-    if (est) est.addEventListener('change', pintar);
+    if (g) g.addEventListener('change', function () {
+      if (g.value && est && g.dataset.antes === '') est.value = 'entregado';   // recién asignado: entregado por defecto
+      g.dataset.antes = g.value;
+      pintar();
+    });
+    if (g) g.dataset.antes = g.value;
+    if (est) est.addEventListener('change', function () { pintar(); if (est.value === 'otro' && quien) quien.focus(); });
   });
-
   // Confirmación para acciones peligrosas
   document.querySelectorAll('[data-confirmar]').forEach(function (f) {
     f.addEventListener('submit', function (e) { if (!window.confirm(f.dataset.confirmar)) e.preventDefault(); });
