@@ -503,15 +503,25 @@ def test_sorteo_autoguardado():
     c.post("/admin/login", data={"_csrf": tok, "clave": "secreta"})
     tok = _csrf(c.get("/admin").text)
     c.post("/admin/premios/nuevo", data={"_csrf": tok, "nombre": "Cesta", "precio": "85"})
-    c.post("/admin/compra/nueva", data={"_csrf": tok, "nombre": "María", "cantidad": "3", "pago": "mano:", "confirmada": "1"})
+    c.post("/admin/compra/nueva", data={"_csrf": tok, "nombre": "María", "telefono": "600123123", "cantidad": "3", "pago": "mano:", "confirmada": "1"})
     r = c.get("/admin/sorteo").text
     assert 'data-autoguardar="/admin/sorteo/premio/1"' in r
+    assert '<option value="entregado" selected>✅ Entregado</option>' in r      # por defecto, entregado
     assert c.post("/admin/sorteo/premio/1", data={"ganador_1": "1"}).status_code == 400      # sin CSRF
     r = c.post("/admin/sorteo/premio/1", data={"_csrf": tok, "ganador_1": "1", "entrega_1": "pendiente",
                                                "guardado_1": "Despacho"})
     assert r.get_json() == {"ok": True}
     r = c.get("/admin/sorteo").text
     assert '<option value="1" selected>María</option>' in r and "🏆 María" in r
+    assert "💬 Avisar" in r and "Ya recogido" not in r            # pendiente: botón verde
+    r = c.post("/admin/sorteo/premio/1", data={"_csrf": tok, "ganador_1": "1", "entrega_1": "otro",
+                                               "recogido_1": "  Juan  Pérez ", "guardado_1": "Despacho"})
+    r = c.get("/admin/sorteo").text
+    assert "lo recogió Juan Pérez" in r and "💬 Ya recogido" in r and 'value="Juan Pérez"' in r
+    from urllib.parse import unquote
+    assert "ya lo recogió Juan Pérez ✅" in unquote(r)
+    c.post("/admin/sorteo/premio/1", data={"_csrf": tok, "ganador_1": "1", "entrega_1": "entregado", "recogido_1": "Juan"})
+    assert "lo recogió" not in c.get("/admin/sorteo").text
     c.post("/admin/sorteo/premio/1", data={"_csrf": tok, "ganador_1": ""})
     assert "🏆 María" not in c.get("/admin/sorteo").text
     assert c.post("/admin/sorteo/premio/99", data={"_csrf": tok}).status_code == 404

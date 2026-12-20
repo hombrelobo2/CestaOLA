@@ -35,11 +35,15 @@
           {% for pe in personas %}<option value="{{ pe.id }}" {{ 'selected' if p.ganador_id == pe.id }}>{{ pe.nombre }}</option>{% endfor %}
         </select>
         <div class="entrega" data-ganador="ganador_{{ p.id }}" {{ 'hidden' if not p.ganador_id }}>
+          {% set modo = 'entregado' if not p.ganador_id else ('otro' if p.recogido_por else ('entregado' if p.entregado else 'pendiente')) %}
           <select name="entrega_{{ p.id }}" aria-label="Entrega de {{ p.nombre }}" class="sel-entrega">
-            <option value="pendiente" {{ 'selected' if not p.entregado }}>📦 Pendiente de recoger</option>
-            <option value="entregado" {{ 'selected' if p.entregado }}>✅ Entregado</option>
+            <option value="entregado" {{ 'selected' if modo == 'entregado' }}>✅ Entregado</option>
+            <option value="otro" {{ 'selected' if modo == 'otro' }}>🤝 Recogido por otra persona</option>
+            <option value="pendiente" {{ 'selected' if modo == 'pendiente' }}>📦 Pendiente de recoger</option>
           </select>
-          <select name="guardado_{{ p.id }}" aria-label="Dónde queda guardado" class="sel-guardado" {{ 'hidden' if p.entregado }}>
+          <input type="text" name="recogido_{{ p.id }}" value="{{ p.recogido_por }}" maxlength="60" class="txt-recogido"
+                 placeholder="¿Quién se lo lleva? (nombre)" aria-label="Quién recoge {{ p.nombre }}" {{ 'hidden' if modo != 'otro' }}>
+          <select name="guardado_{{ p.id }}" aria-label="Dónde queda guardado" class="sel-guardado" {{ 'hidden' if modo != 'pendiente' }}>
             <option value="">— ¿Dónde queda guardado? —</option>
             {% for u in aj.ubicaciones %}<option value="{{ u }}" {{ 'selected' if p.guardado == u }}>{{ u }}</option>{% endfor %}
             {% if p.guardado and p.guardado not in aj.ubicaciones %}<option value="{{ p.guardado }}" selected>{{ p.guardado }}</option>{% endif %}
@@ -71,7 +75,7 @@
           {% for n, p in gnd.lotes %}
           <span class="detalle">🎁 {{ n }}. {{ p.nombre }}</span>
           <span class="estado-entrega {{ 'ok' if p.entregado }}">
-            {% if p.entregado %}✅ Entregado{% else %}📦 Pendiente{% if p.guardado %} · {{ p.guardado }}{% endif %}
+            {% if p.entregado %}✅ Entregado{% if p.recogido_por %} · lo recogió {{ p.recogido_por }}{% endif %}{% else %}📦 Pendiente{% if p.guardado %} · {{ p.guardado }}{% endif %}
             <form method="post" class="en-linea"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
               <input type="hidden" name="accion" value="entregado"><input type="hidden" name="premio_id" value="{{ p.id }}">
               <button class="enlace">Marcar entregado</button></form>{% endif %}
@@ -79,12 +83,13 @@
           {% endfor %}
           {% if not gnd.wa %}<span class="detalle aviso-tel">Sin móvil: añádelo en Pagos → Participantes</span>{% endif %}
         </div>
-        {% if gnd.wa %}<a class="btn wa peq" href="{{ gnd.wa }}" target="_blank" rel="noopener">💬 Avisar</a>{% endif %}
+        {% if gnd.wa %}{% if gnd.pendiente %}<a class="btn wa peq" href="{{ gnd.wa }}" target="_blank" rel="noopener" title="Tiene premio pendiente de recoger">💬 Avisar</a>
+        {% else %}<a class="btn sec peq" href="{{ gnd.wa }}" target="_blank" rel="noopener" title="Ya lo tiene: no hace falta avisar">💬 Ya recogido</a>{% endif %}{% endif %}
       </li>
     {% endfor %}
     </ul>
   </div>
-  <p class="ayuda" style="margin-top:8px">«Avisar» abre su chat de WhatsApp con la enhorabuena y lo que le ha tocado; tú solo pulsas enviar.</p>
+  <p class="ayuda" style="margin-top:8px">«Avisar» (en verde) abre su chat de WhatsApp con la enhorabuena y lo que le ha tocado; tú solo pulsas enviar. Si ya se lo ha llevado todo, el botón sale en gris.</p>
 </section>
 {% endif %}
 

@@ -46,7 +46,8 @@ CREATE TABLE IF NOT EXISTS premios (
     ganador_id INTEGER REFERENCES personas(id) ON DELETE SET NULL,
     con_ticket INTEGER NOT NULL DEFAULT 0,
     entregado INTEGER NOT NULL DEFAULT 0,   -- 1 = el ganador ya se lo ha llevado
-    guardado TEXT NOT NULL DEFAULT ''       -- dónde queda mientras está pendiente
+    guardado TEXT NOT NULL DEFAULT '',      -- dónde queda mientras está pendiente
+    recogido_por TEXT NOT NULL DEFAULT ''   -- si se lo llevó otra persona en su nombre
 );
 
 CREATE TABLE IF NOT EXISTS tickets (
@@ -132,6 +133,8 @@ def init_db(app):
     if "entregado" not in cols_premios:
         con.execute("ALTER TABLE premios ADD COLUMN entregado INTEGER NOT NULL DEFAULT 0")
         con.execute("ALTER TABLE premios ADD COLUMN guardado TEXT NOT NULL DEFAULT ''")
+    if "recogido_por" not in {r[1] for r in con.execute("PRAGMA table_info(premios)")}:
+        con.execute("ALTER TABLE premios ADD COLUMN recogido_por TEXT NOT NULL DEFAULT ''")
     # tickets de la 1.2.0 (un solo lote) -> tabla de vínculos
     con.execute("INSERT OR IGNORE INTO ticket_premios (ticket_id, premio_id) "
                 "SELECT t.id, t.premio_id FROM tickets t JOIN premios p ON p.id = t.premio_id")

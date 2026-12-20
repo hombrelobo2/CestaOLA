@@ -188,7 +188,7 @@ def create_app(test_config=None):
         for n, p in lotes:
             linea = f"🎁 Lote {n}: {p['nombre']}"
             if p["entregado"]:
-                linea += " (ya entregado ✅)"
+                linea += f" (ya lo recogió {p['recogido_por']} ✅)" if p["recogido_por"] else " (ya entregado ✅)"
             elif p["guardado"]:
                 linea += f"\n    📦 Está guardado en: {p['guardado']}"
             lineas.append(linea)
@@ -785,11 +785,14 @@ def create_app(test_config=None):
             "Content-Disposition": f"attachment; filename={nombre}", "Cache-Control": "no-store"})
 
     def guardar_premiado(db, pid, form):
+        """entrega_<id>: pendiente | entregado | otro (se lo lleva otra persona: recogido_<id>)."""
         v = form.get(f"ganador_{pid}", type=int)
-        entregado = 1 if (v and form.get(f"entrega_{pid}") == "entregado") else 0
+        modo = form.get(f"entrega_{pid}")
+        recogido = " ".join((form.get(f"recogido_{pid}") or "").split())[:60] if (v and modo == "otro") else ""
+        entregado = 1 if (v and modo in ("entregado", "otro")) else 0
         guardado = "" if (entregado or not v) else (form.get(f"guardado_{pid}") or "").strip()[:60]
-        db.execute("UPDATE premios SET ganador_id=?, entregado=?, guardado=? WHERE id=?",
-                   (v or None, entregado, guardado, pid))
+        db.execute("UPDATE premios SET ganador_id=?, entregado=?, guardado=?, recogido_por=? WHERE id=?",
+                   (v or None, entregado, guardado, recogido, pid))
 
     @app.post("/admin/sorteo/premio/<int:pid>")
     @solo_admin
@@ -813,7 +816,7 @@ def create_app(test_config=None):
                     guardar_premiado(db, p["id"], request.form)
                 flash("Ganadores guardados.", "ok")
             elif accion == "entregado":
-                db.execute("UPDATE premios SET entregado=1, guardado='' WHERE id=? AND ganador_id IS NOT NULL",
+                db.execute("UPDATE premios SET entregado=1, guardado='', recogido_por='' WHERE id=? AND ganador_id IS NOT NULL",
                            (request.form.get("premio_id", type=int),))
                 flash("Marcado como entregado ✅", "ok")
                 db.commit()
@@ -852,7 +855,8 @@ def create_app(test_config=None):
                 pe = por_id.get(pid)
                 if pe:
                     lista.append({"persona": pe, "lotes": lotes,
-                                  "wa": whatsapp_premio(pe, lotes)})
+                                  "wa": whatsapp_premio(pe, lotes),
+                                  "pendiente": any(not p["entregado"] for _, p in lotes)})
             lista.sort(key=lambda g: g["lotes"][0][0])
         return render_template("admin/sorteo.html", premios=premios, personas=personas,
                                res=D.resumen(), ganadores=lista)
@@ -1016,7 +1020,7 @@ def create_app(test_config=None):
         n_personas = db.execute("SELECT COUNT(*) FROM personas").fetchone()[0]
         n_compras = db.execute("SELECT COUNT(*) FROM compras").fetchone()[0]
         fotos_fuera, tickets_fuera, n_lotes, n_tickets = [], [], 0, 0
-        db.execute("UPDATE premios SET ganador_id=NULL, entregado=0, guardado=''")
+        db.execute("UPDATE premios SET ganador_id=NULL, entregado=0, guardado='', recogido_por=''")
         db.execute("DELETE FROM compras")
         db.execute("DELETE FROM personas")
         db.execute("DELETE FROM entregas")

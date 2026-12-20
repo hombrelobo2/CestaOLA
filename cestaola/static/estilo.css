@@ -428,7 +428,8 @@ details.plegable summary { cursor: pointer; font-weight: 600; color: var(--vino)
 /* Entrega de premios */
 .lista-sorteo .entrega { flex: 1 1 100%; display: flex; gap: 8px; flex-wrap: wrap; }
 .lista-sorteo .entrega[hidden], .lista-sorteo .entrega select[hidden] { display: none; }
-.lista-sorteo .entrega select { flex: 1 1 200px; width: auto; }
+.lista-sorteo .entrega select, .lista-sorteo .entrega .txt-recogido { flex: 1 1 200px; width: auto; }
+.lista-sorteo .entrega .txt-recogido[hidden] { display: none; }
 .estado-entrega { font-size: .85rem; color: #7a5a12; }
 .estado-entrega.ok { color: var(--abeto); }
 .en-linea { display: inline; }
